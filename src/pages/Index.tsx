@@ -9,7 +9,7 @@ import OptimizedImage from "@/components/ui/OptimizedImage";
 import LatestForumPosts from "@/components/home/LatestForumPosts";
 import MarketplaceHighlights from "@/components/home/MarketplaceHighlights";
 import { fetchForumPosts } from "@/services/forumService";
-import { fetchNewestMarketplaceItems } from "@/services/marketplaceService";
+import { fetchHomepageMarketplaceItems } from "@/services/marketplaceService";
 import { ForumPost } from '@/types/forum';
 import { MarketplaceItem } from '@/types';
 import { useTheme } from "@/context/ThemeContext";
@@ -145,7 +145,7 @@ const Index = () => {
       setLoadingMarketplace(true);
       try {
         // Fetch the 6 newest marketplace items for highlights
-        const items = await fetchNewestMarketplaceItems(6);
+        const items = await fetchHomepageMarketplaceItems();
         setMarketplaceItems(items);
       } catch (error) {
         console.error("Failed to fetch newest marketplace items:", error);

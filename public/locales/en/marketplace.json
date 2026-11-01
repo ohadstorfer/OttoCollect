@@ -159,7 +159,7 @@
     "showUpcomingAuctions": "Show upcoming auctions ({{count}})",
     "hideUpcomingAuctions": "Hide upcoming auctions",
     "allCountries": "All Countries",
-    "newestFirst": "Newest First",
+    "upcomingFirst": "Upcoming First",
     "yourListings": "Your drafts & pending items",
     "referenceId": "Ref.",
     "priceRealizedLabel": "Price Realized: {{price}}",

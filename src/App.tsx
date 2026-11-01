@@ -42,7 +42,6 @@ import MarketplaceItemDetailUnlisted from "./pages/MarketplaceItemDetailUnlisted
 import ResetPassword from "@/pages/ResetPassword";
 import { LanguageProvider } from '@/context/LanguageContext';
 import { ThemeProvider } from "./context/ThemeContext";
-import { AuthProvider } from "./context/AuthContext";
 import { Router } from "react-router-dom";
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -144,7 +143,6 @@ function App() {
   return (
     <LanguageProvider>
       <ThemeProvider>
-        <AuthProvider>
           <HelmetProvider>
               <div data-theme={theme} className="flex flex-col min-h-screen">
                 <PageBackground>
@@ -162,7 +160,6 @@ function App() {
                 </PageBackground>
               </div>
             </HelmetProvider>
-        </AuthProvider>
       </ThemeProvider>
     </LanguageProvider>
   );

@@ -19,6 +19,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { BanknoteImage } from '@/components/banknote/BanknoteImage';
+import { MissingItemActions } from '@/components/collection/MissingItemActions';
 import { formatPrice } from '@/utils/formatters';
 import { Badge } from '../ui/badge';
 import { AspectRatio } from '@/components/ui/aspect-ratio';
@@ -295,6 +296,9 @@ const CollectionItemCard: React.FC<CollectionItemCardProps> = ({
                   </Button>
                 </div>
               )}
+              {isOwner && (item as any).isMissing && (
+                <MissingItemActions banknoteId={item.banknoteId || item.id} onUpdate={onUpdate} />
+              )}
             </div>
 
             <div className="p-0.5 gap-0.5 sm:gap-1.5 flex flex-wrap items-center text-sm mb-1 overflow-hidden">
@@ -359,6 +363,9 @@ const CollectionItemCard: React.FC<CollectionItemCardProps> = ({
                 <span title={tWithFallback('grade', 'Grade')} className="px-2 py-0.5 rounded-full text-xs bg-emerald-100 text-emerald-800">
                   {item.grade_by && `${item.grade_by} `}{item.grade}
                 </span>
+              )}
+              {isOwner && (item as any).isMissing && (
+                <MissingItemActions banknoteId={item.banknoteId || item.id} onUpdate={onUpdate} />
               )}
             </div>
             <div className="gap-0.5 sm:gap-1.5 sm:px-0 flex flex-wrap items-center text-sm pt-2">

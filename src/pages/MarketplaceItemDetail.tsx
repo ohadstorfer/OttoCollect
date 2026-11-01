@@ -11,6 +11,7 @@ import { getMarketplaceItemById, removeFromMarketplace } from "@/services/market
 import { MarketplaceItem, UserRank } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
+import { statisticsService } from "@/services/statisticsService";
 import { ContactSeller } from "@/components/messages/ContactSeller";
 import { BanknoteCatalogDetailMinimized } from "@/components/BanknoteCatalogDetailMinimized";
 import { BanknoteProvider } from "@/context/BanknoteContext";
@@ -135,6 +136,10 @@ const MarketplaceItemDetail = () => {
   useEffect(() => {
     fetchItem();
   }, [id, toast]);
+
+  useEffect(() => {
+    if (id) void statisticsService.trackMarketplaceItemEvent(id, 'view');
+  }, [id]);
 
 
 
@@ -521,7 +526,10 @@ const MarketplaceItemDetail = () => {
                 <div className="mt-3">
                   <Button
                     className="w-full sm:w-auto bg-ottoman-600 hover:bg-ottoman-700 text-white font-semibold"
-                    onClick={() => window.open(item.external_listing_url!, '_blank', 'noopener,noreferrer')}
+                    onClick={() => {
+                      void statisticsService.trackMarketplaceItemEvent(item.id, 'source_click');
+                      window.open(item.external_listing_url!, '_blank', 'noopener,noreferrer');
+                    }}
                   >
                     {t('listing.viewSource')}
                   </Button>

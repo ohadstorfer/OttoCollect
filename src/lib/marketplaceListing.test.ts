@@ -3,7 +3,9 @@ import {
   combineAuctionDateTime,
   formatAuctionDateTime,
   formatAuctionDateTimeParts,
+  selectHomepageListings,
   sortNewestFirst,
+  sortUpcomingFirst,
   getListingHostname,
   isListingArchived,
   isListingEnded,
@@ -294,5 +296,43 @@ describe('normalizeListingUrl', () => {
   it('produces a value isUrlApproved/getListingHostname can consume', () => {
     expect(getListingHostname(normalizeListingUrl('greenappleauction.com'))).toBe('greenappleauction.com');
     expect(getListingHostname(normalizeListingUrl('www.ebay.com/itm/1'))).toBe('ebay.com');
+  });
+});
+
+describe('auction-date ordering', () => {
+  const now = Date.parse('2026-11-01T12:00:00Z');
+  const auction = (id: string, offsetDays: number, reference_code = `A2026110000${id}`) => ({
+    id,
+    listing_type: 'auction' as const,
+    auction_at: new Date(now + offsetDays * DAY).toISOString(),
+    auction_timezone: 'UTC+0:00',
+    reference_code,
+  });
+  const buyNow = (id: string, publishedDaysAgo = 1, is_sold = false) => ({
+    id,
+    listing_type: 'sale' as const,
+    is_sold,
+    published_at: new Date(now - publishedDaysAgo * DAY).toISOString(),
+  });
+  const ids = (items: Array<{ id: string }>) => items.map((i) => i.id);
+
+  it('runs upcoming auctions by date, reference order within a date, then buy-now, then past auctions', () => {
+    const items = [buyNow('b'), auction('3', 5), auction('2', 1, 'A202611000002'), auction('1', 1, 'A202611000001'), auction('p', -1)];
+    expect(ids(sortUpcomingFirst(items, now))).toEqual(['1', '2', '3', 'b', 'p']);
+  });
+
+  it('picks three active auctions and one buy-now for the homepage', () => {
+    const items = [auction('1', 1), auction('2', 2), auction('3', 3), auction('4', 4), buyNow('new', 1), buyNow('old', 9)];
+    expect(ids(selectHomepageListings(items, now))).toEqual(['1', '2', '3', 'new']);
+  });
+
+  it('ignores past auctions and sold items, and tops up with buy-now', () => {
+    const items = [auction('p', -1), auction('1', 1), buyNow('sold', 1, true), buyNow('a', 1), buyNow('b', 2), buyNow('c', 3), buyNow('d', 4)];
+    expect(ids(selectHomepageListings(items, now))).toEqual(['1', 'a', 'b', 'c']);
+  });
+
+  it('tops up with extra auctions when buy-now runs short', () => {
+    const items = [auction('1', 1), auction('2', 2), auction('3', 3), auction('4', 4), auction('5', 5)];
+    expect(ids(selectHomepageListings(items, now))).toEqual(['1', '2', '3', '4']);
   });
 });

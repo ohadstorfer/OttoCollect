@@ -349,7 +349,8 @@
       "users": "User Activity",
       "catalog": "Catalog Stats",
       "content": "Content Stats",
-      "views": "View Analytics"
+      "views": "View Analytics",
+      "marketplace": "Marketplace"
     },
     "viewStats": {
       "loading": "Loading view statistics...",
@@ -403,6 +404,18 @@
       "collections": "Collections",
       "missingPhotos": "Missing Photos",
       "noCatalogStatistics": "No catalog statistics available. Generate daily statistics to see data."
+    },
+    "marketplaceStats": {
+      "loading": "Loading marketplace statistics...",
+      "chatDigestTitle": "Daily chat summary by email",
+      "chatDigestDescription": "Members who joined the daily chat summary, out of all members",
+      "itemsTitle": "Marketplace items",
+      "reference": "Reference",
+      "seller": "Seller",
+      "views": "Visits",
+      "sourceClicks": "Link visits",
+      "chatMessages": "Chat messages",
+      "noItems": "No marketplace items yet"
     }
   }
 }

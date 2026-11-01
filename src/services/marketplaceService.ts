@@ -4,7 +4,7 @@ import { MarketplaceItem, UserRank, User, BanknoteCondition } from "@/types";
 import { fetchCollectionItem } from "./collectionService";
 import { normalizeBanknoteData } from "@/services/collectionService";
 import { mapBanknoteFromDatabase } from "@/services/banknoteService";
-import { isListingArchived } from '@/lib/marketplaceListing';
+import { selectHomepageListings } from '@/lib/marketplaceListing';
 import { createPendingDomainRequest, normalizeDomain } from '@/services/approvedDomainsService';
 import type { ListingCurrency, ListingType } from '@/types';
 
@@ -751,10 +751,25 @@ export async function synchronizeMarketplaceWithCollection() {
   }
 }
 
-export async function fetchNewestMarketplaceItems(limit: number = 6): Promise<MarketplaceItem[]> {
+export async function fetchHomepageMarketplaceItems(): Promise<MarketplaceItem[]> {
   try {
-    
-    // Fetch marketplace items with status 'Available', ordered by created_at DESC (newest first)
+    // A light pass over every available listing picks the four to show, so only
+    // those go through the expensive enrichment below.
+    const { data: candidates, error: candidatesError } = await supabase
+      .from('marketplace_items')
+      .select(`
+        id, listing_type, auction_at, auction_timezone, reference_code, published_at,
+        created_at, archived_at, is_sold, sold_at,
+        collection_items!inner (is_for_sale)
+      `)
+      .eq('status', 'Available')
+      .eq('collection_items.is_for_sale', true);
+
+    if (candidatesError) throw candidatesError;
+
+    const selectedIds = selectHomepageListings((candidates ?? []) as any[]).map((c) => c.id);
+    if (selectedIds.length === 0) return [];
+
     const { data: marketplaceItems, error } = await supabase
       .from('marketplace_items')
       .select(`
@@ -775,18 +790,15 @@ export async function fetchNewestMarketplaceItems(limit: number = 6): Promise<Ma
           unlisted_banknotes:unlisted_banknotes_id (*)
         )
       `)
-      .eq('status', 'Available')
-      .order('created_at', { ascending: false })
-      .limit(limit);
+      .in('id', selectedIds);
       
     if (error) {
-      console.error("Error fetching newest marketplace items:", error);
+      console.error("Error fetching homepage marketplace items:", error);
       throw error;
     }
     
     
     if (!marketplaceItems || marketplaceItems.length === 0) {
-      console.log("No newest marketplace items found");
       return [];
     }
     
@@ -895,16 +907,16 @@ export async function fetchNewestMarketplaceItems(limit: number = 6): Promise<Ma
             updatedAt: item.updated_at
           } as MarketplaceItem;
         } catch (error) {
-          console.error(`Error processing newest marketplace item ${item.id}:`, error);
+          console.error(`Error processing homepage marketplace item ${item.id}:`, error);
           return null;
         }
       })
     );
 
     const validItems = enrichedItems.filter(item => item !== null) as MarketplaceItem[];
-    return validItems.filter((i) => !isListingArchived(i));
+    return selectedIds.flatMap((id) => validItems.find((i) => i.id === id) ?? []);
   } catch (error) {
-    console.error("Error in fetchNewestMarketplaceItems:", error);
+    console.error("Error in fetchHomepageMarketplaceItems:", error);
     return [];
   }
 }

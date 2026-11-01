@@ -2,12 +2,13 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Button } from '@/components/ui/button';
-import { Users, BarChart3, FileText, Eye, RefreshCw } from 'lucide-react';
+import { Users, BarChart3, FileText, Eye, RefreshCw, Store } from 'lucide-react';
 import { toast } from 'sonner';
 import { UserStatsSection } from './statistics/UserStatsSection';
 import { CatalogStatsSection } from './statistics/CatalogStatsSection';
 import { ContentStatsSection } from './statistics/ContentStatsSection';
 import { ViewStatsSection } from './statistics/ViewStatsSection';
+import { MarketplaceStatsSection } from './statistics/MarketplaceStatsSection';
 import { statisticsService } from '@/services/statisticsService';
 import { useTranslation } from 'react-i18next';
 
@@ -69,7 +70,7 @@ export const AdminStatistics: React.FC = () => {
       </div>
 
       <Tabs defaultValue="users" className="space-y-4">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="users" className="flex items-center gap-2">
             <Users className="h-4 w-4" />
             {t('statistics.tabs.users')}
@@ -85,6 +86,10 @@ export const AdminStatistics: React.FC = () => {
           <TabsTrigger value="views" className="flex items-center gap-2">
             <Eye className="h-4 w-4" />
             {t('statistics.tabs.views')}
+          </TabsTrigger>
+          <TabsTrigger value="marketplace" className="flex items-center gap-2">
+            <Store className="h-4 w-4" />
+            {t('statistics.tabs.marketplace')}
           </TabsTrigger>
         </TabsList>
 
@@ -102,6 +107,10 @@ export const AdminStatistics: React.FC = () => {
 
         <TabsContent value="views" className="space-y-4">
           <ViewStatsSection key={`views-${refreshKey}`} />
+        </TabsContent>
+
+        <TabsContent value="marketplace" className="space-y-4">
+          <MarketplaceStatsSection key={`marketplace-${refreshKey}`} />
         </TabsContent>
       </Tabs>
     </div>

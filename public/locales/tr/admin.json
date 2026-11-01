@@ -349,7 +349,8 @@
       "users": "Kullanıcı Aktivitesi",
       "catalog": "Katalog İstatistikleri",
       "content": "İçerik İstatistikleri",
-      "views": "Görüntüleme Analitikleri"
+      "views": "Görüntüleme Analitikleri",
+      "marketplace": "Pazar Yeri"
     },
     "viewStats": {
       "loading": "Görüntüleme istatistikleri yükleniyor...",
@@ -403,6 +404,18 @@
       "collections": "Koleksiyonlar",
       "missingPhotos": "Eksik Fotoğraflar",
       "noCatalogStatistics": "Katalog istatistiği mevcut değil. Veriyi görmek için günlük istatistikler oluşturun."
+    },
+    "marketplaceStats": {
+      "loading": "Pazar yeri istatistikleri yükleniyor...",
+      "chatDigestTitle": "E-posta ile günlük sohbet özeti",
+      "chatDigestDescription": "Tüm üyeler arasından günlük sohbet özetine katılan üyeler",
+      "itemsTitle": "Pazar yeri ürünleri",
+      "reference": "Referans",
+      "seller": "Satıcı",
+      "views": "Ziyaretler",
+      "sourceClicks": "Bağlantı ziyaretleri",
+      "chatMessages": "Sohbet mesajları",
+      "noItems": "Henüz pazar yeri ürünü yok"
     }
   }
 }

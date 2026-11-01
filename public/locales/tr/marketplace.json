@@ -160,7 +160,7 @@
     "showUpcomingAuctions": "Yaklaşan müzayedeleri göster ({{count}})",
     "hideUpcomingAuctions": "Yaklaşan müzayedeleri gizle",
     "allCountries": "Tüm Ülkeler",
-    "newestFirst": "En Yeniler",
+    "upcomingFirst": "Yaklaşanlar",
     "yourListings": "Taslaklarınız ve bekleyen ürünleriniz",
     "referenceId": "Ref.",
     "priceRealizedLabel": "Gerçekleşen Fiyat: {{price}}",

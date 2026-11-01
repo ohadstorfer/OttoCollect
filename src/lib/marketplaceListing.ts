@@ -39,6 +39,7 @@ interface ListingLike {
   is_sold?: boolean | null;
   sold_at?: string | null;
   auction_at?: string | null;
+  auction_timezone?: string | null;
   archived_at?: string | null;
   published_at?: string | null;
 }
@@ -200,6 +201,48 @@ export function sortNewestFirst<T extends SectionableListing>(items: T[]): T[] {
   return [...items].sort(
     (a, b) => publishedTime(b) - publishedTime(a) || (b.reference_code ?? '').localeCompare(a.reference_code ?? ''),
   );
+}
+
+const isUpcomingAuction = (i: SectionableListing, now: number): boolean =>
+  i.listing_type === 'auction' && Boolean(i.auction_at) && new Date(i.auction_at!).getTime() >= now;
+
+/** Nearest auction date first; the same date runs in reference-code (upload) order. */
+function sortByAuctionDate<T extends SectionableListing>(auctions: T[]): T[] {
+  const auctionDay = (i: T) => splitAuctionDateTime(i.auction_at!, i.auction_timezone ?? null).date;
+  return [...auctions].sort(
+    (a, b) =>
+      auctionDay(a).localeCompare(auctionDay(b)) ||
+      (a.reference_code ?? '').localeCompare(b.reference_code ?? '', undefined, { numeric: true }),
+  );
+}
+
+/**
+ * The marketplace's default flat order (client remark 8.1 §4): upcoming auctions
+ * by date, then buy-now newest first. Auctions already past, still inside their
+ * archive grace period, go last so nothing buyable sits below a finished sale.
+ */
+export function sortUpcomingFirst<T extends SectionableListing>(items: T[], now: number = Date.now()): T[] {
+  const upcoming = items.filter((i) => isUpcomingAuction(i, now));
+  const buyNow = items.filter((i) => i.listing_type !== 'auction');
+  const past = items.filter((i) => i.listing_type === 'auction' && !isUpcomingAuction(i, now));
+  return [...sortByAuctionDate(upcoming), ...sortNewestFirst(buyNow), ...sortNewestFirst(past)];
+}
+
+const HOMEPAGE_LISTINGS = 4;
+const HOMEPAGE_AUCTIONS = 3;
+
+/**
+ * The homepage's four listings (client remark 8.1 §7): three active auctions and
+ * one buy-now. Whichever kind runs short is topped up from the other.
+ */
+export function selectHomepageListings<T extends SectionableListing>(items: T[], now: number = Date.now()): T[] {
+  const live = items.filter((i) => !isListingArchived(i, now));
+  const auctions = sortByAuctionDate(live.filter((i) => isUpcomingAuction(i, now)));
+  const buyNow = sortNewestFirst(live.filter((i) => i.listing_type !== 'auction' && !i.is_sold));
+  const pickedAuctions = auctions.slice(0, HOMEPAGE_AUCTIONS);
+  const pickedBuyNow = buyNow.slice(0, HOMEPAGE_LISTINGS - pickedAuctions.length);
+  const topUp = auctions.slice(HOMEPAGE_AUCTIONS, HOMEPAGE_AUCTIONS + HOMEPAGE_LISTINGS - pickedAuctions.length - pickedBuyNow.length);
+  return [...pickedAuctions, ...topUp, ...pickedBuyNow];
 }
 
 /**

@@ -18,6 +18,7 @@ export interface ChatDigest {
 }
 
 const MAX_ENTRIES_PER_SECTION = 3;
+const CHAT_URL = 'https://ottocollect.com/messaging';
 
 interface Group {
   key: string;
@@ -90,6 +91,7 @@ export function buildChatDigest(username: string, messages: DigestMessage[]): Ch
     '',
     'Here is a summary of all chat messages sent to you today.',
     'Do not reply to this email. Please respond through your OttoCollect account chat!',
+    `Open your chat: ${CHAT_URL}`,
     '',
   ];
 

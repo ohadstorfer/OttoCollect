@@ -122,11 +122,6 @@ const AddUnlistedBanknoteDialog: React.FC<AddUnlistedBanknoteDialogProps> = ({
 }) => {
   const { t, i18n } = useTranslation(['collection']);
 
-  // Don't render until i18n is initialized
-  if (!i18n.isInitialized) {
-    return null;
-  }
-
   // Create form schema with translations
   const formSchema = createFormSchema(t);
 
@@ -143,11 +138,6 @@ const AddUnlistedBanknoteDialog: React.FC<AddUnlistedBanknoteDialogProps> = ({
   const [open, setOpen] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const isLimitedRank = user ? ['Newbie Collector', 'Beginner Collector', 'Mid Collector'].includes(user.rank || '') : false;
-
-  // Early return if no user
-  if (!user) {
-    return null;
-  }
 
   const [obverseImageFile, setObverseImageFile] = useState<File | null>(null);
   const [reverseImageFile, setReverseImageFile] = useState<File | null>(null);
@@ -483,6 +473,12 @@ const AddUnlistedBanknoteDialog: React.FC<AddUnlistedBanknoteDialogProps> = ({
   const handleSignaturesBackImagesChange = (images: ImageFile[]) => {
     form.setValue('signatures_back_files', images);
   };
+
+  // After every hook: the user can arrive after the first render, and returning
+  // earlier would change the hook order and crash the page.
+  if (!user) {
+    return null;
+  }
 
   // Don't render until i18n is initialized
   if (!i18n.isInitialized) {

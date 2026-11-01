@@ -9,6 +9,7 @@ import {
   isListingArchived,
   MarketplaceSection,
   sortNewestFirst,
+  sortUpcomingFirst,
 } from "@/lib/marketplaceListing";
 import { fetchCountries } from "@/services/countryService";
 import { useLanguage } from "@/context/LanguageContext";
@@ -56,8 +57,8 @@ const Marketplace = () => {
   // Country sections whose beyond-two-weeks auctions are expanded (spec §8.3).
   const [expandedFar, setExpandedFar] = useState<Set<string>>(new Set());
   // Quick views (client remark 8.1 §5): sections per country in catalog order,
-  // or one flat list of everything, newest published first.
-  const [viewMode, setViewMode] = useState<'countries' | 'newest'>('countries');
+  // or one flat list of everything, upcoming auctions first (the default, client remark 8.1 §3-4).
+  const [viewMode, setViewMode] = useState<'countries' | 'upcoming'>('upcoming');
   const { currentLanguage } = useLanguage();
 
 
@@ -403,20 +404,20 @@ const Marketplace = () => {
           <Button
             size="sm"
             variant="outline"
-            aria-pressed={viewMode === 'newest'}
-            onClick={() => setViewMode('newest')}
+            aria-pressed={viewMode === 'upcoming'}
+            onClick={() => setViewMode('upcoming')}
             className={cn(
               "transition-[transform,background-color,color] duration-150 active:scale-[0.97]",
-              viewMode === 'newest' && "bg-ottoman-600 text-white border-ottoman-600 hover:bg-ottoman-700"
+              viewMode === 'upcoming' && "bg-ottoman-600 text-white border-ottoman-600 hover:bg-ottoman-700"
             )}
           >
-            {t('listing.newestFirst')}
+            {t('listing.upcomingFirst')}
           </Button>
         </div>
 
         {viewMode === 'countries'
           ? activeSections.map((s) => renderSection(s, 'active'))
-          : activeItems.length > 0 && <div className="mb-8">{renderGrid(sortNewestFirst(activeItems as any[]) as MarketplaceItemType[], 'newest')}</div>}
+          : activeItems.length > 0 && <div className="mb-8">{renderGrid(sortUpcomingFirst(activeItems as any[]) as MarketplaceItemType[], 'upcoming')}</div>}
 
         {/* Archive, further down the same scroll (spec §10). */}
         {archivedItems.length > 0 && (

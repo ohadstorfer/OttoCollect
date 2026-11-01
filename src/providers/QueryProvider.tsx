@@ -18,8 +18,9 @@ const queryClient = new QueryClient({
         return failureCount < 2;
       },
       retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
-      // Refetch on window focus for fresh data
-      refetchOnWindowFocus: true,
+      // Off: kept-alive pages keep their queries active, so returning to the tab
+      // would refetch every query of every hidden page (one per catalog card).
+      refetchOnWindowFocus: false,
       // Don't refetch on reconnect to avoid unnecessary requests
       refetchOnReconnect: false,
       // Network mode configuration

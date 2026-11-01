@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { fetchUserCollectionByCountry } from '@/services/collectionService';
 import { fetchBanknotesByCountryId } from '@/services/banknoteService';
 import { fetchUserWishlistByCountry } from '@/services/wishlistService';
@@ -82,12 +82,14 @@ export const useCollectionData = ({
   }, [countryId, userId, countryName, skipInitialFetch]);
 
   // Calculate missing banknotes
-  const missingBanknotes = allBanknotes.filter(banknote => 
-    !collectionItems.some(item => 
-      item.banknoteId === banknote.id || 
-      (item.banknote && item.banknote.id === banknote.id)
-    )
-  );
+  const missingBanknotes = useMemo(() => {
+    const ownedIds = new Set<string>();
+    for (const item of collectionItems) {
+      if (item.banknoteId) ownedIds.add(item.banknoteId);
+      if (item.banknote?.id) ownedIds.add(item.banknote.id);
+    }
+    return allBanknotes.filter(banknote => !ownedIds.has(banknote.id));
+  }, [allBanknotes, collectionItems]);
 
   useEffect(() => {
     if (!skipInitialFetch) {

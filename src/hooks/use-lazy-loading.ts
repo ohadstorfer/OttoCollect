@@ -1,131 +1,106 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import type { RefObject } from 'react';
 
 interface UseLazyLoadingProps<T> {
   items: T[];
   initialLoadCount?: number;
   loadIncrement?: number;
-  threshold?: number;
+  /** Pagination restarts when this changes (e.g. a different country). */
+  resetKey?: string;
 }
 
 interface UseLazyLoadingReturn<T> {
   visibleItems: T[];
-  isLoadingMore: boolean;
   hasMore: boolean;
   loadMore: () => void;
-  resetPagination: () => void;
 }
 
 export function useLazyLoading<T>({
   items,
   initialLoadCount = 20,
   loadIncrement = 20,
-  threshold = 0.8
+  resetKey
 }: UseLazyLoadingProps<T>): UseLazyLoadingReturn<T> {
   const [loadedCount, setLoadedCount] = useState(initialLoadCount);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const loadingTimeoutRef = useRef<NodeJS.Timeout>();
 
-  // Calculate visible items
   const visibleItems = items.slice(0, loadedCount);
   const hasMore = loadedCount < items.length;
 
-  // Load more items
   const loadMore = useCallback(() => {
-    if (isLoadingMore || !hasMore) return;
+    setLoadedCount(prev => prev + loadIncrement);
+  }, [loadIncrement]);
 
-    setIsLoadingMore(true);
-    
-    // Simulate loading delay for better UX
-    loadingTimeoutRef.current = setTimeout(() => {
-      setLoadedCount(prev => Math.min(prev + loadIncrement, items.length));
-      setIsLoadingMore(false);
-    }, 100);
-  }, [isLoadingMore, hasMore, loadIncrement, items.length]);
-
-  // Reset pagination when items change
-  const resetPagination = useCallback(() => {
-    setLoadedCount(Math.min(initialLoadCount, items.length));
-    setIsLoadingMore(false);
-  }, [initialLoadCount, items.length]);
-
-  // Reset when items array changes
+  // Only a new resetKey restarts pagination. `items` gets a new identity on every
+  // refresh, and resetting then would collapse the list under the user's scroll.
+  const lastResetKey = useRef(resetKey);
   useEffect(() => {
-    resetPagination();
-  }, [items, resetPagination]);
+    if (lastResetKey.current === resetKey) return;
+    lastResetKey.current = resetKey;
+    setLoadedCount(initialLoadCount);
+  }, [resetKey, initialLoadCount]);
 
-  // Cleanup timeout on unmount
-  useEffect(() => {
-    return () => {
-      if (loadingTimeoutRef.current) {
-        clearTimeout(loadingTimeoutRef.current);
-      }
-    };
-  }, []);
-
-  return {
-    visibleItems,
-    isLoadingMore,
-    hasMore,
-    loadMore,
-    resetPagination
-  };
+  return { visibleItems, hasMore, loadMore };
 }
 
-// Hook for infinite scroll detection
-export function useInfiniteScroll(
+/**
+ * Loads more before the user reaches the end of the list. Observes a sentinel
+ * rather than the window scroll, so a kept-alive page that is hidden (its
+ * sentinel has no box) does no work. The observer is rebuilt per `loadedCount`
+ * because it only reports changes: a sentinel still inside the margin after a
+ * load would otherwise never fire again.
+ */
+export function useLoadMoreSentinel(
   loadMore: () => void,
   hasMore: boolean,
-  isLoading: boolean,
-  threshold = 0.8
-) {
-  const [isMounted, setIsMounted] = useState(false);
+  loadedCount: number
+): RefObject<HTMLDivElement> {
+  const sentinelRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setIsMounted(true);
-  }, []);
+    const node = sentinelRef.current;
+    if (!node || !hasMore) return;
 
-  useEffect(() => {
-    if (!isMounted || !hasMore || isLoading) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) loadMore();
+      },
+      { rootMargin: '0px 0px 1500px 0px' }
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loadMore, hasMore, loadedCount]);
 
-    const handleScroll = () => {
-      const scrollTop = window.pageYOffset || document.documentElement.scrollTop;
-      const windowHeight = window.innerHeight;
-      const documentHeight = document.documentElement.scrollHeight;
-
-      const scrollPercentage = (scrollTop + windowHeight) / documentHeight;
-
-      if (scrollPercentage >= threshold) {
-        loadMore();
-      }
-    };
-
-    const throttledScroll = throttle(handleScroll, 100);
-    window.addEventListener('scroll', throttledScroll);
-
-    return () => window.removeEventListener('scroll', throttledScroll);
-  }, [loadMore, hasMore, isLoading, threshold, isMounted]);
+  return sentinelRef;
 }
 
-// Simple throttle function
-function throttle<T extends (...args: any[]) => any>(
-  func: T,
-  delay: number
-): (...args: Parameters<T>) => void {
-  let timeoutId: NodeJS.Timeout | null = null;
-  let lastExecTime = 0;
+const SCROLL_RESTORE_MAX_AGE_MS = 10 * 60 * 1000;
 
-  return (...args: Parameters<T>) => {
-    const currentTime = Date.now();
+/**
+ * After a reload (or a keep-alive eviction) the saved scroll position may sit
+ * below what is loaded so far: keep loading until the page is tall enough for
+ * useScrollRestoration to reach it. Each load re-runs this through loadedCount.
+ */
+export function useLoadForScrollRestoration(
+  countryId: string,
+  isLoading: boolean,
+  hasMore: boolean,
+  loadedCount: number,
+  loadMore: () => void,
+  containerRef: RefObject<HTMLElement>
+) {
+  useEffect(() => {
+    if (isLoading || !hasMore) return;
+    if (!containerRef.current || containerRef.current.getClientRects().length === 0) return;
 
-    if (currentTime - lastExecTime > delay) {
-      func(...args);
-      lastExecTime = currentTime;
-    } else {
-      if (timeoutId) clearTimeout(timeoutId);
-      timeoutId = setTimeout(() => {
-        func(...args);
-        lastExecTime = Date.now();
-      }, delay - (currentTime - lastExecTime));
+    const saved = sessionStorage.getItem(`scroll-${countryId}`);
+    if (!saved) return;
+
+    try {
+      const { scrollY, timestamp } = JSON.parse(saved);
+      if (Date.now() - timestamp > SCROLL_RESTORE_MAX_AGE_MS) return;
+      if (document.documentElement.scrollHeight < scrollY + window.innerHeight * 1.2) loadMore();
+    } catch (error) {
+      console.error('Error checking scroll restoration content:', error);
     }
-  };
+  }, [countryId, isLoading, hasMore, loadedCount, loadMore, containerRef]);
 }

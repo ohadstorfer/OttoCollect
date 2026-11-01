@@ -11,6 +11,7 @@ import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import { ContactSellerButton } from "@/components/marketplace/ContactSellerButton";
 import { useAuth } from "@/context/AuthContext";
+import { statisticsService } from "@/services/statisticsService";
 import {
   Dialog,
   DialogContent,
@@ -35,9 +36,11 @@ import {
 interface MarketplaceItemProps {
   item: MarketplaceItemType;
   className?: string;
+  /** Homepage card: reduced info, no actions; the whole card opens the item (client remark 8.1 §7). */
+  compact?: boolean;
 }
 
-const MarketplaceItem = ({ item, className }: MarketplaceItemProps) => {
+const MarketplaceItem = ({ item, className, compact = false }: MarketplaceItemProps) => {
   
   const [isHovering, setIsHovering] = useState(false);
   const [showAuthDialog, setShowAuthDialog] = useState(false);
@@ -102,13 +105,14 @@ const MarketplaceItem = ({ item, className }: MarketplaceItemProps) => {
   const isAuction = item.listing_type === 'auction';
   const isOwner = Boolean(user?.id && user.id === item.sellerId);
   const auctionEnded = isAuction && isListingEnded(item);
-  const showSource = Boolean(item.external_listing_url && item.is_url_approved);
+  const showSource = !compact && Boolean(item.external_listing_url && item.is_url_approved);
   const sourceHostname = getListingHostname(item.external_listing_url);
   const auctionDateTime = item.auction_at
     ? formatAuctionDateTimeParts(item.auction_at, item.auction_timezone ?? null)
     : null;
   const handleViewSource = (e: React.MouseEvent) => {
     e.stopPropagation();
+    void statisticsService.trackMarketplaceItemEvent(item.id, 'source_click');
     window.open(item.external_listing_url!, '_blank', 'noopener,noreferrer');
   };
 
@@ -136,7 +140,7 @@ const MarketplaceItem = ({ item, className }: MarketplaceItemProps) => {
   };
 
   const handleViewDetails = () => {
-    if (!user) {
+    if (!user && !compact) {
       setShowAuthDialog(true);
       return;
     }
@@ -282,14 +286,14 @@ const MarketplaceItem = ({ item, className }: MarketplaceItemProps) => {
               )}
               {/* Inline row that wraps: short values sit side by side on a wide
                   card instead of each taking a full line. */}
-              <div className="flex flex-wrap gap-x-4 gap-y-0.5">
+              {!compact && <div className="flex flex-wrap gap-x-4 gap-y-0.5">
                 {item.lot_number && <span>{t('listing.lot')}: {item.lot_number}</span>}
                 {item.start_price != null && <span>{t('listing.startPrice')}: {formatListingPrice(item.start_price, item.currency)}</span>}
                 {item.estimated_price && <span>{t('listing.estimatedPrice')}: {formatListingPrice(item.estimated_price, item.currency)}</span>}
                 {realizedState != null && (
                   <span className="font-bold">{t('listing.realizedPrice')}: {formatListingPrice(realizedState, item.currency)}</span>
                 )}
-              </div>
+              </div>}
             </div>
           )}
 
@@ -297,14 +301,14 @@ const MarketplaceItem = ({ item, className }: MarketplaceItemProps) => {
               on auction cards, so both card types share the same primary action look. */}
           {/* The seller sees their own button greyed out, so the card reads the
               same as everyone else's (client remark 8.1 §4a). */}
-          {!isAuction && isOwner && (
+          {!compact && !isAuction && isOwner && (
             <div className="mt-2" onClick={(e) => e.stopPropagation()}>
               <Button disabled className="w-full bg-muted text-muted-foreground font-semibold disabled:opacity-100">
                 {t('contactSeller.contactButton', { ns: 'messaging' })}
               </Button>
             </div>
           )}
-          {!isAuction && !isOwner && (
+          {!compact && !isAuction && !isOwner && (
             <div className="mt-2" onClick={(e) => e.stopPropagation()}>
               <ContactSellerButton
                 item={item}
@@ -334,14 +338,14 @@ const MarketplaceItem = ({ item, className }: MarketplaceItemProps) => {
           <p className="text-center text-lg font-bold text-black dark:text-white">
             {isAuction ? t('listing.auctionItem') : t('listing.buyNowItem')}
           </p>
-          {item.reference_code && (
+          {!compact && item.reference_code && (
             <p className="text-center text-xs text-muted-foreground">
               {t('listing.referenceId')} {formatReferenceCode(item.reference_code)}
             </p>
           )}
 
           {/* Owner-only inline controls (spec §8.2) */}
-          {isOwner && !isAuction && item.status === 'Available' && (
+          {!compact && isOwner && !isAuction && item.status === 'Available' && (
             <div
               className="mt-1 flex items-center justify-between gap-2 border-t border-ottoman-300/70 dark:border-ottoman-700 pt-2"
               onClick={(e) => e.stopPropagation()}
@@ -384,7 +388,7 @@ const MarketplaceItem = ({ item, className }: MarketplaceItemProps) => {
               </Button>
             </div>
           )}
-          {isOwner && isAuction && auctionEnded && (
+          {!compact && isOwner && isAuction && auctionEnded && (
             <div className="space-y-1 pt-1" onClick={(e) => e.stopPropagation()}>
               <p className="text-sm">{t('listing.enterRealizedPrice')}</p>
               <div className="flex gap-2">

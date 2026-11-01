@@ -23,6 +23,7 @@ describe('buildChatDigest', () => {
   it('greets the user and includes the do-not-reply line', () => {
     const digest = buildChatDigest('collector1', [mk({})]);
     expect(digest!.text).toContain('Dear collector1,');
+    expect(digest!.text).toContain('Open your chat: https://ottocollect.com/messaging');
     expect(digest!.text).toContain(
       'Do not reply to this email. Please respond through your OttoCollect account chat!'
     );

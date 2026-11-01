@@ -48,7 +48,8 @@ export const useScrollRestoration = (
   // Save scroll position when component unmounts or when navigating away
   useEffect(() => {
     const saveScrollPosition = debounce(() => {
-      if (!containerRef.current) return;
+      // A hidden kept-alive page must not record the active page's scroll as its own.
+      if (!containerRef.current || containerRef.current.getClientRects().length === 0) return;
 
       const currentTime = Date.now();
       // Prevent excessive saving (max once every 200ms for faster response)

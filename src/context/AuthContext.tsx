@@ -1,6 +1,6 @@
 
 import { User, UserRank, UserRole } from "@/types";
-import React, { createContext, useContext, useEffect, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Session } from "@supabase/supabase-js";
@@ -35,6 +35,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [loading, setLoading] = useState(true);
   const [blockedNotice, setBlockedNotice] = useState<string | null>(null);
   const [currentLanguage, setCurrentLanguage] = useState<string>('en');
+  const loadedProfileIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
@@ -42,10 +43,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         setSession(sessionData);
 
         if (sessionData?.user) {
+          // Token refreshes and returning to the tab re-emit the session of the
+          // user already loaded. Refetching would swap the `user` object, which
+          // re-renders every kept-alive page and re-runs each `[user]` effect.
+          if (event !== 'USER_UPDATED' && loadedProfileIdRef.current === sessionData.user.id) {
+            setTimeout(() => statisticsService.trackUserLogin(sessionData.user.id), 0);
+            return;
+          }
           setTimeout(() => {
             fetchUserProfile(sessionData.user.id);
           }, 0);
         } else {
+          loadedProfileIdRef.current = null;
           setUser(null);
         }
       }
@@ -97,6 +106,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, [user?.id, currentLanguage]);
 
   const fetchUserProfile = async (userId: string) => {
+    loadedProfileIdRef.current = null;
     try {
       const { data, error } = await supabase
         .from("profiles")
@@ -157,6 +167,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             personal_website_url: data.personal_website_url,
             is_url_approved: data.is_url_approved
           };
+          loadedProfileIdRef.current = userId;
           setUser(userProfile);
           setBlockedNotice(null);
           
@@ -362,7 +373,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
-  const value: AuthContextType = {
+  // `session` state changes must not reach consumers: it is not part of the value.
+  const value: AuthContextType = useMemo(() => ({
     user,
     loading,
     login,
@@ -372,7 +384,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     getUserRankFromPoints,
     updateUserState,
     blockedNotice,
-  };
+  }), [user, loading, blockedNotice]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

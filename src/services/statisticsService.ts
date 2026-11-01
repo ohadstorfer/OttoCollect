@@ -18,6 +18,20 @@ export interface CatalogStats {
   itemsWithPhotos: number;
 }
 
+export interface MarketplaceItemStats {
+  marketplaceItemId: string;
+  referenceCode: string | null;
+  sellerUsername: string | null;
+  totalViews: number;
+  sourceClicks: number;
+  chatMessages: number;
+}
+
+export interface ChatDigestConsentStats {
+  totalMembers: number;
+  consentedMembers: number;
+}
+
 export interface BlogStats {
   date: string;
   totalBlogPosts: number;
@@ -286,6 +300,43 @@ export const statisticsService = {
       return null;
     }
     return (data as number | null);
+  },
+
+  // Track a marketplace item page visit or a "View Source" click
+  async trackMarketplaceItemEvent(itemId: string, eventType: 'view' | 'source_click') {
+    const { error } = await (supabase.rpc as any)('track_marketplace_item_event', {
+      item_id_param: itemId,
+      event_type_param: eventType
+    });
+
+    if (error) console.error('Error tracking marketplace item event:', error);
+  },
+
+  // Marketplace Statistics (super admins only, enforced by the DB)
+  async getMarketplaceItemStats(): Promise<MarketplaceItemStats[]> {
+    const { data, error } = await (supabase.rpc as any)('get_marketplace_item_stats');
+
+    if (error) throw error;
+
+    return (data ?? []).map((item: any) => ({
+      marketplaceItemId: item.marketplace_item_id,
+      referenceCode: item.reference_code,
+      sellerUsername: item.seller_username,
+      totalViews: Number(item.total_views),
+      sourceClicks: Number(item.source_clicks),
+      chatMessages: Number(item.chat_messages)
+    }));
+  },
+
+  async getChatDigestConsentStats(): Promise<ChatDigestConsentStats | null> {
+    const { data, error } = await (supabase.rpc as any)('get_chat_digest_consent_stats');
+
+    if (error) throw error;
+
+    const row = data?.[0];
+    return row
+      ? { totalMembers: Number(row.total_members), consentedMembers: Number(row.consented_members) }
+      : null;
   },
 
   // Track blog post view

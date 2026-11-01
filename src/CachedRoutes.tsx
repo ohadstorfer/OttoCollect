@@ -72,7 +72,7 @@ export function CachedRoutes({ routes }: { routes: RouteObject[] }) {
     <KeepAlive
       activeCacheKey={activeCacheKey}
       include={KEEP_ALIVE_PATTERNS}
-      max={20}
+      max={10}
     >
       <FirstMountScrollTop>{element}</FirstMountScrollTop>
     </KeepAlive>
