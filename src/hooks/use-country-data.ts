@@ -52,6 +52,11 @@ export const useCountryData = ({
   // navigate('/catalog') on every auth event, yanking the user off whatever
   // catalog they had opened.
   const redirectedNotFound = useRef<boolean>(false);
+  // useNavigate returns a new function whenever the pathname changes, so it must
+  // not be an effect dependency: that reloads the country data on every route
+  // change (e.g. /profile/x -> /profile/x/Turkey, which share one instance).
+  const navigateRef = useRef(navigate);
+  navigateRef.current = navigate;
 
   useEffect(() => {
     const loadCountryData = async () => {
@@ -74,7 +79,7 @@ export const useCountryData = ({
 
         if (!countryData) {
           redirectedNotFound.current = true;
-          navigate('/catalog', { replace: true });
+          navigateRef.current('/catalog', { replace: true });
           return;
         }
 
@@ -154,7 +159,7 @@ export const useCountryData = ({
     };
 
     loadCountryData();
-  }, [countryName, navigate, toast, user]); // Removed onGroupModeChange from dependencies
+  }, [countryName, toast, user?.id]); // Removed onGroupModeChange from dependencies
 
   
 

@@ -1,6 +1,6 @@
-import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { useLocation, useRoutes, type RouteObject } from "react-router-dom";
-import { KeepAlive, useLayoutEffectOnCreate } from "keepalive-for-react";
+import { useContext, useLayoutEffect, useRef, type ReactNode } from "react";
+import { UNSAFE_LocationContext, useLocation, useRoutes, type RouteObject } from "react-router-dom";
+import { KeepAlive, useKeepAliveContext, useLayoutEffectOnCreate } from "keepalive-for-react";
 import { KEEP_ALIVE_PATTERNS, isKeepAlivePath, resolveCacheKey } from "@/config/keepAlive";
 
 /**
@@ -18,6 +18,27 @@ function FirstMountScrollTop({ children }: { children: ReactNode }) {
     window.scrollTo({ top: 0, left: 0, behavior: "instant" });
   });
   return <>{children}</>;
+}
+
+/**
+ * Hands a cached page the location it last had while it was visible.
+ *
+ * Without this every hidden page re-renders on every route change: useNavigate
+ * subscribes to the location and returns a new function when the pathname
+ * changes, which re-ran each hidden catalog's data load and sort/group work.
+ * The cost grew with each page in the cache until clicks stopped responding on
+ * slower machines.
+ */
+function FreezeLocationWhenHidden({ children }: { children: ReactNode }) {
+  const { active } = useKeepAliveContext();
+  const location = useContext(UNSAFE_LocationContext);
+  const lastVisible = useRef(location);
+  if (active) lastVisible.current = location;
+  return (
+    <UNSAFE_LocationContext.Provider value={lastVisible.current}>
+      {children}
+    </UNSAFE_LocationContext.Provider>
+  );
 }
 
 /**
@@ -74,7 +95,9 @@ export function CachedRoutes({ routes }: { routes: RouteObject[] }) {
       include={KEEP_ALIVE_PATTERNS}
       max={10}
     >
-      <FirstMountScrollTop>{element}</FirstMountScrollTop>
+      <FreezeLocationWhenHidden>
+        <FirstMountScrollTop>{element}</FirstMountScrollTop>
+      </FreezeLocationWhenHidden>
     </KeepAlive>
   );
 }

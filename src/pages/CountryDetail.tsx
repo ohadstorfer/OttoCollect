@@ -182,7 +182,7 @@ const CountryDetail = () => {
 
 
   // Extract banknote IDs for wishlist context
-  const banknoteIds = banknotes.map(banknote => banknote.id);
+  const banknoteIds = useMemo(() => banknotes.map(banknote => banknote.id), [banknotes]);
 
   const handleFilterChange = useCallback((newFilters: Partial<DynamicFilterState>) => {
     const { search, categories, types, sort, imagesOnly } = newFilters;

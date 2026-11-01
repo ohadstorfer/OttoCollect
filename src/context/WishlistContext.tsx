@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { useAuth } from './AuthContext';
 import { fetchWishlistStatusForBanknotes } from '@/services/wishlistService';
 
@@ -89,7 +89,7 @@ export const WishlistProvider: React.FC<WishlistProviderProps> = ({
     }
   }, [banknoteIds, refreshWishlistStatus]);
 
-  const value: WishlistContextType = {
+  const value: WishlistContextType = useMemo(() => ({
     wishlistMap,
     isWishlistItem,
     getWishlistItemId,
@@ -97,7 +97,7 @@ export const WishlistProvider: React.FC<WishlistProviderProps> = ({
     addToWishlistMap,
     removeFromWishlistMap,
     isLoading
-  };
+  }), [wishlistMap, isWishlistItem, getWishlistItemId, refreshWishlistStatus, addToWishlistMap, removeFromWishlistMap, isLoading]);
 
   return (
     <WishlistContext.Provider value={value}>
