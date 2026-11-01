@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React from "react";
 import { DetailedBanknote, CollectionItem } from "@/types";
 import { DynamicFilterState } from "@/types/filter";
 import { BanknoteGroups } from "@/components/banknotes/BanknoteGroups";
@@ -34,36 +34,11 @@ export const BanknoteDisplay: React.FC<BanknoteDisplayProps> = ({
   userCollection,
   filters, // Destructure filters prop
 }) => {
-  // Add state for forcing re-renders
-  const [forceUpdate, setForceUpdate] = useState(0);
-
-  // Effect to force re-render when viewMode or groupMode changes
-  useEffect(() => {
-    setForceUpdate(prev => prev + 1);
-  }, [viewMode, groupMode]);
-
-  // Effect to listen for mode change events
-  useEffect(() => {
-    const handleModeChange = (event: CustomEvent) => {
-      setForceUpdate(prev => prev + 1);
-    };
-
-    window.addEventListener('groupModeChange', handleModeChange as EventListener);
-    window.addEventListener('viewModeChange', handleModeChange as EventListener);
-    
-    return () => {
-      window.removeEventListener('groupModeChange', handleModeChange as EventListener);
-      window.removeEventListener('viewModeChange', handleModeChange as EventListener);
-    };
-  }, []);
-
- 
-
   // Check if user is currently searching
   const isSearching = filters?.search && filters.search.trim() !== "";
 
   return (
-    <div className="mt-6" key={`banknote-display-${forceUpdate}`}>
+    <div className="mt-6">
       {isLoading ? (
         <div className="flex justify-center py-12">
           <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-ottoman-600"></div>
