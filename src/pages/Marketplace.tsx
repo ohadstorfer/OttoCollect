@@ -1,6 +1,6 @@
 
-import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { useEffectOnActive } from "keepalive-for-react";
+import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { useCachedPage } from "@/context/CachedPageContext";
 import { Button } from "@/components/ui/button";
 import { MarketplaceItem as MarketplaceItemType } from "@/types";
 import { AlertCircle, RefreshCw, Archive } from "lucide-react";
@@ -154,9 +154,16 @@ const Marketplace = () => {
   // which flips it from PendingUrl to Available — would keep showing its stale
   // status until a full browser reload. skipMount avoids double-fetching on the
   // first render.
-  useEffectOnActive(() => {
+  const { active } = useCachedPage();
+  const skippedMount = useRef(false);
+  useEffect(() => {
+    if (!active) return;
+    if (!skippedMount.current) {
+      skippedMount.current = true;
+      return;
+    }
     loadMarketplaceItems();
-  }, [loadMarketplaceItems], true);
+  }, [active, loadMarketplaceItems]);
 
   useEffect(() => {
     fetchCountries().then((data) =>

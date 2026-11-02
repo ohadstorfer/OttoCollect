@@ -23,7 +23,7 @@ import { statisticsService } from "@/services/statisticsService";
 import { CollectionItem } from "@/types";
 import { useScrollRestoration } from '@/hooks/use-scroll-restoration';
 import { Button } from "@/components/ui/button";
-import { useKeepAliveContext } from 'keepalive-for-react';
+import { useCachedPage } from '@/context/CachedPageContext';
 import { WishlistProvider } from '@/context/WishlistContext';
 import { getCollectionVersion, drainCollectionPatches } from '@/lib/collectionRefresh';
 
@@ -230,7 +230,7 @@ const CountryDetailCollection: React.FC<CountryDetailCollectionProps> = ({
   // refresh after that is a safety net for anything the patches couldn't
   // capture (e.g. shape mismatches). `silent: true` skips the global loading
   // spinner so cards update in place.
-  const { active } = useKeepAliveContext();
+  const { active } = useCachedPage();
   const lastVersionRef = useRef<number>(getCollectionVersion(effectiveUserId || ''));
   const silentRefresh = useCallback(async () => {
     await refresh({ silent: true });

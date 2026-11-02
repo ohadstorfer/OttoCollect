@@ -14,7 +14,7 @@ import { BanknoteGroupData } from '@/utils/banknoteGrouping';
 import { useBanknoteDialogState } from '@/hooks/use-banknote-dialog-state';
 import { useLanguage } from '@/context/LanguageContext';
 import { FitOneLineHeading } from '@/components/shared/FitOneLineHeading';
-import { useKeepAliveContext } from 'keepalive-for-react';
+import { useCachedPage } from '@/context/CachedPageContext';
 
 interface CollectionGroupItem {
   type: 'single' | 'group';
@@ -112,8 +112,8 @@ export const CollectionItemsGroups: React.FC<CollectionItemsGroupsProps> = ({
   // Keep-alive: this page stays mounted when navigating to a detail, so the
   // group dialogs (portals to document.body) would stay visible over it. Gate
   // them on this cached instance being active. Outside <KeepAlive>, prior behavior.
-  const { active, _cacheKey } = useKeepAliveContext();
-  const inKeepAlive = _cacheKey !== '';
+  const { active, cacheKey } = useCachedPage();
+  const inKeepAlive = cacheKey !== '';
   const isActivePage = !inKeepAlive || active;
   
   const {

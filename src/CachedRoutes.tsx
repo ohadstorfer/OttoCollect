@@ -1,7 +1,8 @@
-import { useContext, useLayoutEffect, useRef, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useMemo, useRef, type ReactNode } from "react";
 import { UNSAFE_LocationContext, useLocation, useRoutes, type RouteObject } from "react-router-dom";
 import { KeepAlive, useKeepAliveContext, useLayoutEffectOnCreate } from "keepalive-for-react";
 import { KEEP_ALIVE_PATTERNS, isKeepAlivePath, resolveCacheKey } from "@/config/keepAlive";
+import { CachedPageContext } from "@/context/CachedPageContext";
 
 /**
  * Scrolls the window to top once, when this cached node is first created.
@@ -21,23 +22,29 @@ function FirstMountScrollTop({ children }: { children: ReactNode }) {
 }
 
 /**
- * Hands a cached page the location it last had while it was visible.
+ * Isolates a cached page from navigation while it is hidden.
  *
- * Without this every hidden page re-renders on every route change: useNavigate
- * subscribes to the location and returns a new function when the pathname
- * changes, which re-ran each hidden catalog's data load and sort/group work.
- * The cost grew with each page in the cache until clicks stopped responding on
- * slower machines.
+ * It hands the page the location it last had while visible. Without this every
+ * hidden page re-renders on every route change: useNavigate subscribes to the
+ * location and returns a new function when the pathname changes, which re-ran
+ * each hidden catalog's data load and sort/group work. The cost grew with each
+ * page in the cache until clicks stopped responding on slower machines.
+ *
+ * It also provides CachedPageContext, because the library's own context changes
+ * for every cached page on every navigation (see useCachedPage).
  */
-function FreezeLocationWhenHidden({ children }: { children: ReactNode }) {
-  const { active } = useKeepAliveContext();
+function CachedPageBoundary({ children }: { children: ReactNode }) {
+  const { active, _cacheKey: cacheKey } = useKeepAliveContext();
   const location = useContext(UNSAFE_LocationContext);
   const lastVisible = useRef(location);
   if (active) lastVisible.current = location;
+  const cachedPage = useMemo(() => ({ active, cacheKey }), [active, cacheKey]);
   return (
-    <UNSAFE_LocationContext.Provider value={lastVisible.current}>
-      {children}
-    </UNSAFE_LocationContext.Provider>
+    <CachedPageContext.Provider value={cachedPage}>
+      <UNSAFE_LocationContext.Provider value={lastVisible.current}>
+        {children}
+      </UNSAFE_LocationContext.Provider>
+    </CachedPageContext.Provider>
   );
 }
 
@@ -95,9 +102,9 @@ export function CachedRoutes({ routes }: { routes: RouteObject[] }) {
       include={KEEP_ALIVE_PATTERNS}
       max={10}
     >
-      <FreezeLocationWhenHidden>
+      <CachedPageBoundary>
         <FirstMountScrollTop>{element}</FirstMountScrollTop>
-      </FreezeLocationWhenHidden>
+      </CachedPageBoundary>
     </KeepAlive>
   );
 }

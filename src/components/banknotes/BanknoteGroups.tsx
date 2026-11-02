@@ -9,7 +9,7 @@ import { BanknoteGroupData, getMixedBanknoteItems, getMixedBanknoteItemsBySultan
 import { useBanknoteDialogState } from '@/hooks/use-banknote-dialog-state';
 import { useLanguage } from '@/context/LanguageContext';
 import { FitOneLineHeading } from '@/components/shared/FitOneLineHeading';
-import { useKeepAliveContext } from 'keepalive-for-react';
+import { useCachedPage } from '@/context/CachedPageContext';
 
 interface BanknoteGroupsProps {
   groups: {
@@ -83,8 +83,8 @@ export const BanknoteGroups: React.FC<BanknoteGroupsProps> = ({
   // detail, so the group dialog (a portal to document.body) would otherwise stay
   // visible over the detail page. Gate the dialog on this cached instance being
   // active. Outside any <KeepAlive> (empty _cacheKey) we keep prior behavior.
-  const { active, _cacheKey } = useKeepAliveContext();
-  const inKeepAlive = _cacheKey !== '';
+  const { active, cacheKey } = useCachedPage();
+  const inKeepAlive = cacheKey !== '';
   const isDialogVisible = dialogOpen && (!inKeepAlive || active);
   const { direction } = useLanguage();
 
