@@ -222,11 +222,12 @@ export default function BanknoteCatalogDetail({ id: propsId }: BanknoteCatalogDe
     enabled: !!id && !!user?.id,
   });
 
-  // Replace imageUrls array with watermarked images
-  const imageUrls = [
-    banknote?.frontPictureWatermarked || banknote?.frontPictureThumbnail,
-    banknote?.backPictureWatermarked || banknote?.backPictureThumbnail
-  ].filter(Boolean);
+  // Replace imageUrls array with watermarked images. Memoized: the orientation
+  // effect below depends on it and sets state, so a new array on every render
+  // re-ran it forever (also while this page sat hidden in the keep-alive cache).
+  const frontUrl = banknote?.frontPictureWatermarked || banknote?.frontPictureThumbnail;
+  const backUrl = banknote?.backPictureWatermarked || banknote?.backPictureThumbnail;
+  const imageUrls = useMemo(() => [frontUrl, backUrl].filter(Boolean), [frontUrl, backUrl]);
 
   // Define getImageOrientation function before using it in useEffect
   const getImageOrientation = (imageUrl: string): Promise<'vertical' | 'horizontal'> => {

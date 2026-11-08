@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchCollectionItem } from "@/services/collectionService";
@@ -98,13 +98,19 @@ export default function CollectionItem() {
   const isShowingPrivateAsAdmin = !isOwner && collectionItem?.hide_images && user?.role === 'Super Admin';
 
   // Update to use original images for owner, watermarked for others
-  const displayImages = isOwner ? [
-    collectionItem?.obverseImage,
-    collectionItem?.reverseImage
-  ].filter(Boolean) : [
-    collectionItem?.obverse_image_watermarked || collectionItem?.obverseImage,
-    collectionItem?.reverse_image_watermarked || collectionItem?.reverseImage
-  ].filter(Boolean) as string[];
+  // Memoized: the orientation effect depends on it and sets state, so a new array
+  // on every render re-ran it forever (also while this page sat hidden in the
+  // keep-alive cache).
+  const obverseUrl = isOwner
+    ? collectionItem?.obverseImage
+    : collectionItem?.obverse_image_watermarked || collectionItem?.obverseImage;
+  const reverseUrl = isOwner
+    ? collectionItem?.reverseImage
+    : collectionItem?.reverse_image_watermarked || collectionItem?.reverseImage;
+  const displayImages = useMemo(
+    () => [obverseUrl, reverseUrl].filter(Boolean) as string[],
+    [obverseUrl, reverseUrl]
+  );
 
   // Check for image suggestion status
   useEffect(() => {
