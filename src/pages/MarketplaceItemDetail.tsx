@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, MessageSquare, AlertCircle, User, ArrowRight } from "lucide-react";
+import { ArrowLeft, AlertCircle, User, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -12,7 +12,7 @@ import { MarketplaceItem, UserRank } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
 import { statisticsService } from "@/services/statisticsService";
-import { ContactSeller } from "@/components/messages/ContactSeller";
+import { ContactSellerButton } from "@/components/marketplace/ContactSellerButton";
 import { BanknoteCatalogDetailMinimized } from "@/components/BanknoteCatalogDetailMinimized";
 import { BanknoteProvider } from "@/context/BanknoteContext";
 import ImagePreview from "@/components/shared/ImagePreview";
@@ -254,14 +254,6 @@ const MarketplaceItemDetail = () => {
     setSelectedImage(imageUrl);
   };
 
-
-  const handleMessageClick = () => {
-    if (!user) {
-      navigate('/auth');
-      return;
-    }
-    navigate(`/messaging/${seller.id}`);
-  };
 
   const handleRemoveFromMarketplace = async () => {
     if (!item || !user) return;
@@ -582,10 +574,14 @@ const MarketplaceItemDetail = () => {
                   {/* Buttons */}
                   {!isAuction && user && user.id !== seller.id && (
                     <div>
-                      <Button variant="outline" size="sm" onClick={handleMessageClick}>
-                        <MessageSquare className="h-4 w-4 mr-2" />
-                        {tWithFallback("actions.message", "Message")}
-                      </Button>
+                      {/* Same draft + reference_item_id as the card's Contact seller button. */}
+                      <ContactSellerButton
+                        item={item}
+                        buttonVariant="outline"
+                        buttonSize="sm"
+                        buttonClassName=""
+                        label={tWithFallback("actions.message", "Message")}
+                      />
                     </div>
                   )}
 

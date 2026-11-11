@@ -12,7 +12,7 @@ import { MarketplaceItem, UserRank } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
 import { statisticsService } from "@/services/statisticsService";
-import { ContactSeller } from "@/components/messages/ContactSeller";
+import { ContactSellerButton } from "@/components/marketplace/ContactSellerButton";
 import { BanknoteCatalogDetailMinimized } from "@/components/BanknoteCatalogDetailMinimized";
 import { useTranslation } from "react-i18next";
 import { useMemo } from "react";
@@ -277,11 +277,14 @@ const MarketplaceItemDetailUnlisted = () => {
 
                 {!isAuction && user && user.id !== seller.id && (
                   <div>
-                    <ContactSeller
-                      sellerId={seller.id}
-                      sellerName={seller.username}
-                      itemId={collectionItem.id}
-                      itemName={`${banknote.denomination} (${banknote.year})`}
+                    {/* Same draft + reference_item_id (the marketplace item, not the
+                        collection item) as the card's Contact seller button. */}
+                    <ContactSellerButton
+                      item={item}
+                      buttonVariant="outline"
+                      buttonSize="sm"
+                      buttonClassName=""
+                      label={tWithFallback("actions.message", "Message")}
                     />
                   </div>
                 )}

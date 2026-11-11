@@ -10,6 +10,8 @@ interface ContactSellerButtonProps {
   buttonVariant?: React.ComponentProps<typeof ContactSeller>['buttonVariant'];
   buttonSize?: React.ComponentProps<typeof ContactSeller>['buttonSize'];
   hideIcon?: boolean;
+  /** Button text; defaults to "Contact Seller". */
+  label?: string;
 }
 
 export function ContactSellerButton({
@@ -18,6 +20,7 @@ export function ContactSellerButton({
   buttonVariant,
   buttonSize,
   hideIcon,
+  label,
 }: ContactSellerButtonProps) {
   // Create a descriptive name for the banknote
   const itemName = `${item.collectionItem.banknote.country} ${item.collectionItem.banknote.denomination} (${item.collectionItem.banknote.year})`;
@@ -34,6 +37,7 @@ export function ContactSellerButton({
       buttonVariant={buttonVariant}
       buttonSize={buttonSize}
       hideIcon={hideIcon}
+      label={label}
     />
   );
 }

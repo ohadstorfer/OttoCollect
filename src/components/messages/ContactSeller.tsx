@@ -30,6 +30,8 @@ interface ContactSellerProps {
   buttonVariant?: React.ComponentProps<typeof Button>['variant'];
   buttonSize?: React.ComponentProps<typeof Button>['size'];
   hideIcon?: boolean;
+  /** Button text; defaults to "Contact Seller". */
+  label?: string;
 }
 
 export function ContactSeller({
@@ -42,6 +44,7 @@ export function ContactSeller({
   buttonVariant = 'outline',
   buttonSize = 'sm',
   hideIcon = false,
+  label,
 }: ContactSellerProps) {
   const [message, setMessage] = useState('');
   const [isOpen, setIsOpen] = useState(false);
@@ -91,7 +94,7 @@ export function ContactSeller({
       onClick={onClick}
     >
       {!hideIcon && <MessageSquare className="h-4 w-4 mr-2" />}
-      {t('contactSeller.contactButton')}
+      {label ?? t('contactSeller.contactButton')}
     </Button>
   );
 
@@ -123,8 +126,8 @@ export function ContactSeller({
           el.setSelectionRange(el.value.length, el.value.length);
         }}
       >
-        <DialogHeader>
-          <DialogTitle>{t('contactSeller.dialogTitle', { sellerName })}</DialogTitle>
+        <DialogHeader className="mt-4">
+          <DialogTitle><span>{t('contactSeller.dialogTitle', { sellerName })}</span></DialogTitle>
           <DialogDescription>
             {t('contactSeller.dialogDescription', { itemName })}
           </DialogDescription>

@@ -106,8 +106,8 @@ export const AddBanknoteToCollectionDialog: React.FC<AddBanknoteToCollectionDial
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('addToCollection')}</DialogTitle>
+        <DialogHeader className="mt-4">
+          <DialogTitle><span>{t('addToCollection')}</span></DialogTitle>
         </DialogHeader>
         <div className="py-4 space-y-4">
           <div className="space-y-2">

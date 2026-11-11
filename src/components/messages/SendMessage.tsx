@@ -63,8 +63,8 @@ export function SendMessage({ receiverId, receiverName, isOpen, onOpenChange }: 
   return (
     <Dialog open={isOpen} onOpenChange={onOpenChange}>
       <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t('sendMessage.dialogTitle', { receiverName })}</DialogTitle>
+        <DialogHeader className="mt-4">
+          <DialogTitle><span>{t('sendMessage.dialogTitle', { receiverName })}</span></DialogTitle>
           <DialogDescription>
             {t('sendMessage.dialogDescription', { receiverName })}
           </DialogDescription>
