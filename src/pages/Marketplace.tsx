@@ -255,7 +255,9 @@ const Marketplace = () => {
   };
 
   const handleFilterChange = useCallback((newFilters: any) => {
-    setFilters(newFilters);
+    // Only the country filter is offered (client 8.2 §5c); drop any category/type
+    // narrowing left in saved preferences so nothing filters invisibly.
+    setFilters({ ...newFilters, categories: [], types: [] });
   }, [setFilters]);
 
   const handleAllCountries = useCallback(() => {
@@ -273,6 +275,36 @@ const Marketplace = () => {
       }
     }
   }, [filters, setFilters, user?.id]);
+
+  // Quick views live in the filter row (client 8.2 §5a), one line on phones too.
+  const quickViewButtons = useMemo(() => {
+    const btn = (active: boolean) => cn(
+      "h-9 px-2 sm:px-3 text-xs sm:text-sm whitespace-nowrap transition-[transform,background-color,color] duration-150 ease-out active:scale-[0.97]",
+      active && "bg-ottoman-600 text-white border-ottoman-600 hover:bg-ottoman-700 hover:text-white"
+    );
+    return (
+      <>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-pressed={viewMode === 'countries'}
+          onClick={handleAllCountries}
+          className={btn(viewMode === 'countries')}
+        >
+          {t('listing.allCountries')}
+        </Button>
+        <Button
+          size="sm"
+          variant="outline"
+          aria-pressed={viewMode === 'upcoming'}
+          onClick={() => setViewMode('upcoming')}
+          className={cn(btn(viewMode === 'upcoming'), "flex-1 sm:flex-none")}
+        >
+          {t('listing.upcomingFirst')}
+        </Button>
+      </>
+    );
+  }, [viewMode, handleAllCountries, t]);
 
   const loadingSection = useMemo(() => {
     return (
@@ -395,33 +427,6 @@ const Marketplace = () => {
           </div>
         )}
 
-        <div className="flex flex-wrap justify-end gap-2 pb-2">
-          <Button
-            size="sm"
-            variant="outline"
-            aria-pressed={viewMode === 'countries'}
-            onClick={handleAllCountries}
-            className={cn(
-              "transition-[transform,background-color,color] duration-150 active:scale-[0.97]",
-              viewMode === 'countries' && "bg-ottoman-600 text-white border-ottoman-600 hover:bg-ottoman-700"
-            )}
-          >
-            {t('listing.allCountries')}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            aria-pressed={viewMode === 'upcoming'}
-            onClick={() => setViewMode('upcoming')}
-            className={cn(
-              "transition-[transform,background-color,color] duration-150 active:scale-[0.97]",
-              viewMode === 'upcoming' && "bg-ottoman-600 text-white border-ottoman-600 hover:bg-ottoman-700"
-            )}
-          >
-            {t('listing.upcomingFirst')}
-          </Button>
-        </div>
-
         {viewMode === 'countries'
           ? activeSections.map((s) => renderSection(s, 'active'))
           : activeItems.length > 0 && <div className="mb-8">{renderGrid(sortUpcomingFirst(activeItems as any[]) as MarketplaceItemType[], 'upcoming')}</div>}
@@ -442,7 +447,7 @@ const Marketplace = () => {
         )}
       </div>
     );
-  }, [activeItems, archivedItems, ownerPendingItems, activeSections, archivedSections, renderGrid, renderSection, t, viewMode, handleAllCountries]);
+  }, [activeItems, archivedItems, ownerPendingItems, activeSections, archivedSections, renderGrid, renderSection, t, viewMode]);
 
   const contentSection = useMemo(() => {
     if (loading) {
@@ -493,6 +498,7 @@ const Marketplace = () => {
                 availableCategories={availableCategories}
                 availableTypes={availableTypes}
                 availableCountries={availableCountries}
+                extraActions={quickViewButtons}
               />
 
             {contentSection}

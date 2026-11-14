@@ -415,7 +415,24 @@
       "views": "Visits",
       "sourceClicks": "Link visits",
       "chatMessages": "Chat messages",
-      "noItems": "No marketplace items yet"
+      "noItems": "No marketplace items yet",
+      "item": "Item",
+      "actions": "Actions",
+      "search": "Search by item name or reference no.",
+      "noMatches": "No items match your search",
+      "archive": "Archive",
+      "remove": "Delete",
+      "archived": "Archived",
+      "archivedToast": "Item moved to the archive",
+      "removedToast": "Item removed — it is back in the seller's collection",
+      "actionError": "Could not complete the action",
+      "confirmRemoveTitle": "Delete this listing?",
+      "confirmRemoveBody": "The item will be removed from the marketplace and returned to the seller's collection (not for sale). This cannot be undone.",
+      "confirmArchiveTitle": "Move this listing to the archive?",
+      "confirmArchiveBody": "The item will move below the active listings in the marketplace.",
+      "cancel": "Cancel",
+      "auction": "Auction",
+      "sale": "Buy now"
     }
   }
 }

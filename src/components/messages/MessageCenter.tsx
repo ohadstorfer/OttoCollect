@@ -7,7 +7,6 @@ import MessagePanel from './MessagePanel';
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ChevronLeft, MessageCircle } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
 import { useToast } from '@/hooks/use-toast';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { UserRank } from '@/types';
@@ -15,6 +14,7 @@ import { checkUserDailyMessagingLimit } from '@/services/messageService';
 import { Message } from '@/types';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '@/context/LanguageContext';
+import { useChatEmailConsent } from '@/hooks/useChatEmailConsent';
 
 interface MessageCenterProps {
   hasReachedDailyLimit?: boolean;
@@ -36,38 +36,19 @@ export function MessageCenter({
   const { t } = useTranslation(['messaging', 'marketplace']);
   const { direction } = useLanguage();
   const { toast } = useToast();
-  // Chat→email digest consent (spec §7.1) — profile-level, revocable any time.
-  const [chatConsent, setChatConsent] = useState<boolean | null>(null);
-
+  // Chat→email digest consent (spec §7.1). The opt-in row shows only when the
+  // user hadn't agreed yet as of opening Messages; once shown it stays for the
+  // rest of this visit (so ticking it doesn't make it vanish under the cursor),
+  // and next visit it's gone. Managing/revoking it lives in /settings.
+  const { consent: chatConsent, setConsent: saveChatConsent } = useChatEmailConsent();
+  const [showConsentRow, setShowConsentRow] = useState<boolean | null>(null);
   useEffect(() => {
-    if (!user?.id) return;
-    let cancelled = false;
-    supabase
-      .from('profiles')
-      .select('chat_email_consent')
-      .eq('id', user.id)
-      .single()
-      .then(({ data }) => {
-        if (!cancelled) setChatConsent(Boolean((data as any)?.chat_email_consent));
-      });
-    return () => { cancelled = true; };
-  }, [user?.id]);
+    if (chatConsent !== null && showConsentRow === null) setShowConsentRow(!chatConsent);
+  }, [chatConsent, showConsentRow]);
 
   const handleConsentChange = async (next: boolean) => {
-    if (!user?.id) return;
-    setChatConsent(next); // optimistic
-    const { error } = await supabase
-      .from('profiles')
-      .update({
-        chat_email_consent: next,
-        chat_email_consent_at: next ? new Date().toISOString() : null,
-      } as any)
-      .eq('id', user.id);
-    if (error) {
-      console.error('Error saving chat email consent:', error);
-      setChatConsent(!next);
-      toast({ title: t('listing.saveError', { ns: 'marketplace' }), variant: 'destructive' });
-    }
+    const ok = await saveChatConsent(next);
+    if (!ok) toast({ title: t('listing.saveError', { ns: 'marketplace' }), variant: 'destructive' });
   };
   const { 
     conversations, 
@@ -196,7 +177,7 @@ export function MessageCenter({
         </h2>
       </div>
 
-      {user && chatConsent !== null && (
+      {user && showConsentRow && chatConsent !== null && (
         <div className="flex items-start gap-2 px-4 py-2 border-b bg-muted/10">
           <Checkbox
             id="chat-email-consent"

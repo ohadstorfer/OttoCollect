@@ -3,7 +3,10 @@ import { useAuth } from '@/context/AuthContext';
 import { ProfileEditForm } from '@/components/profile/ProfileEditForm';
 import { useTheme } from '@/context/ThemeContext';
 import ChangePassword from '@/components/auth/ChangePassword';
-import { User, Lock } from 'lucide-react';
+import { User, Lock, Mail } from 'lucide-react';
+import { Switch } from '@/components/ui/switch';
+import { useToast } from '@/hooks/use-toast';
+import { useChatEmailConsent } from '@/hooks/useChatEmailConsent';
 import { cn } from '@/lib/utils';
 import { useTranslation } from 'react-i18next';
 
@@ -14,7 +17,9 @@ const Settings: React.FC = () => {
   const [isEditing, setIsEditing] = useState(true);
   const [activeTab, setActiveTab] = useState<SettingsTab>('profile');
   const { theme } = useTheme();
-  const { t } = useTranslation(['settings']);
+  const { t } = useTranslation(['settings', 'marketplace']);
+  const { toast } = useToast();
+  const { consent: chatConsent, setConsent: setChatConsent } = useChatEmailConsent();
 
   const handleSaveComplete = () => {
     // Keep editing mode active in settings
@@ -141,6 +146,38 @@ const Settings: React.FC = () => {
                   onCancel={() => { }} // Empty function since ProfileEditForm handles navigation internally
                   onSaveComplete={handleSaveComplete}
                 />
+              </div>
+
+              <div className="flex items-center gap-2 pt-4">
+                <div className="p-1.5 rounded-lg bg-ottoman-100 dark:bg-ottoman-900/20">
+                  <Mail className="h-4 w-4 text-ottoman-600" />
+                </div>
+                <div>
+                  <h2 className="text-lg font-semibold"><span>{t('notificationsSection.title')}</span></h2>
+                  <p className="text-xs text-muted-foreground">{t('notificationsSection.description')}</p>
+                </div>
+              </div>
+
+              <div className="bg-card rounded-lg border p-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <label htmlFor="settings-chat-email-consent" className="text-sm font-medium cursor-pointer">
+                      {t('listing.chatConsent', { ns: 'marketplace' })}
+                    </label>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {t('listing.chatConsentHint', { ns: 'marketplace' })}
+                    </p>
+                  </div>
+                  <Switch
+                    id="settings-chat-email-consent"
+                    checked={chatConsent === true}
+                    disabled={chatConsent === null}
+                    onCheckedChange={async (v) => {
+                      const ok = await setChatConsent(v);
+                      if (!ok) toast({ title: t('listing.saveError', { ns: 'marketplace' }), variant: 'destructive' });
+                    }}
+                  />
+                </div>
               </div>
             </div>
           )}

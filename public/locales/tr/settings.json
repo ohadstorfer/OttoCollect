@@ -47,5 +47,9 @@
       "updating": "Güncelleniyor...",
       "changePassword": "Şifre Değiştir"
     }
+  },
+  "notificationsSection": {
+    "title": "E-posta bildirimleri",
+    "description": "OttoCollect'in size hangi e-postaları göndereceğini seçin"
   }
 }

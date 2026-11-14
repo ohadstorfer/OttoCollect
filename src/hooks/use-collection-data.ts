@@ -37,6 +37,11 @@ export const useCollectionData = ({
   const [wishlistItems, setWishlistItems] = useState<any[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Key of the last (country, user) whose fetch finished. Until it matches the
+  // current inputs we report loading, so the page never shows the empty state
+  // ("Go to Filter") in the gap before the first fetch has even started.
+  const [loadedKey, setLoadedKey] = useState<string>('');
+  const currentKey = countryId && userId && countryName ? `${countryId}::${userId}` : '';
 
   const fetchData = useCallback(async (options?: { silent?: boolean }) => {
     if (!countryId || !userId || !countryName) {
@@ -78,6 +83,7 @@ export const useCollectionData = ({
       setError(err instanceof Error ? err.message : 'Failed to fetch data');
     } finally {
       if (!silent) setLoading(false);
+      setLoadedKey(`${countryId}::${userId}`);
     }
   }, [countryId, userId, countryName, skipInitialFetch]);
 
@@ -127,7 +133,7 @@ export const useCollectionData = ({
     allBanknotes,
     wishlistItems,
     missingBanknotes,
-    loading,
+    loading: loading || (!skipInitialFetch && currentKey !== '' && loadedKey !== currentKey),
     error,
     refresh,
     applyPatches

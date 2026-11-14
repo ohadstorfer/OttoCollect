@@ -57,6 +57,51 @@ const startOfToday = (): Date => {
   return new Date(now.getFullYear(), now.getMonth(), now.getDate());
 };
 
+// Client 8.2 §3: remember each user's last listing-type / currency / time zone /
+// auction date & time as the starting point for their next listing. Kept per
+// user in localStorage; a remembered auction date that has already passed is
+// dropped (the time and zone are still useful for the next auction).
+const LISTING_DEFAULTS_KEY = 'ottocollect-listing-defaults';
+
+type ListingDefaults = {
+  listingType: ListingType;
+  currency: ListingCurrency;
+  auctionTz: string;
+  auctionDate: string;
+  auctionTime: string;
+};
+
+function loadListingDefaults(userId: string | undefined): ListingDefaults {
+  const fallback: ListingDefaults = { listingType: 'sale', currency: 'USD', auctionTz: '', auctionDate: '', auctionTime: '' };
+  if (!userId) return fallback;
+  try {
+    const raw = JSON.parse(localStorage.getItem(`${LISTING_DEFAULTS_KEY}-${userId}`) || 'null');
+    if (!raw || typeof raw !== 'object') return fallback;
+    const d: ListingDefaults = {
+      listingType: raw.listingType === 'auction' ? 'auction' : 'sale',
+      currency: raw.currency === 'EUR' ? 'EUR' : 'USD',
+      auctionTz: typeof raw.auctionTz === 'string' ? raw.auctionTz : '',
+      auctionDate: typeof raw.auctionDate === 'string' ? raw.auctionDate : '',
+      auctionTime: typeof raw.auctionTime === 'string' ? raw.auctionTime : '',
+    };
+    if (d.auctionDate) {
+      const at = combineAuctionDateTime(d.auctionDate, d.auctionTime || '23:59', d.auctionTz || 'UTC+0:00');
+      if (!at || new Date(at).getTime() < Date.now()) d.auctionDate = '';
+    }
+    return d;
+  } catch {
+    return fallback;
+  }
+}
+
+function saveListingDefaults(userId: string, d: ListingDefaults) {
+  try {
+    localStorage.setItem(`${LISTING_DEFAULTS_KEY}-${userId}`, JSON.stringify(d));
+  } catch {
+    // Storage unavailable (private mode) — the form just starts blank next time.
+  }
+}
+
 export function MarketplaceListingDialog({
   open, onOpenChange, collectionItemId, onSaved,
 }: MarketplaceListingDialogProps) {
@@ -146,12 +191,14 @@ export function MarketplaceListingDialog({
           consent,
         ];
       } else {
-        setListingType('sale');
-        setCurrency('USD');
+        // New listing: start from what this user filled last time (client 8.2 §3).
+        const d = loadListingDefaults(user?.id);
+        setListingType(d.listingType);
+        setCurrency(d.currency);
         setSalePrice(''); setPublicRemark(''); setUrl(''); setIsSold(false);
-        setAuctionDate(''); setAuctionTime(''); setAuctionTz('');
+        setAuctionDate(d.auctionDate); setAuctionTime(d.auctionTime); setAuctionTz(d.auctionTz);
         setLotNumber(''); setStartPrice(''); setEstimatedPrice('');
-        vals = ['sale', 'USD', '', '', '', false, '', '', '', '', '', '', consent];
+        vals = [d.listingType, d.currency, '', '', '', false, d.auctionDate, d.auctionTime, d.auctionTz, '', '', '', consent];
       }
       setSnapshot(JSON.stringify(vals));
     }).finally(() => { if (!cancelled) setLoading(false); });
@@ -251,6 +298,7 @@ export function MarketplaceListingDialog({
       toast({ title: t('listing.saveError'), variant: 'destructive' });
       return;
     }
+    saveListingDefaults(user.id, { listingType, currency, auctionTz, auctionDate, auctionTime });
     toast({
       title:
         result === 'pending-url'

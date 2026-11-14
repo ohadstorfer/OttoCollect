@@ -792,7 +792,7 @@ const BanknoteDetailCard = ({
                 <p className="text-center text-muted-foreground py-8">{tWithFallback('noCollectorsYet', 'No collectors yet')}</p>
               ) : (
                 collectorsData?.collectors.map((collector) => (
-                  <div key={collector.id} className="flex items-center justify-between">
+                  <div key={collector.id} className="flex items-center justify-between" onClickCapture={() => setShowCollectorsDialog(false)}>
                     <UserProfileLink
                       userId={collector.id}
                       username={collector.username || 'Unknown'}

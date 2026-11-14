@@ -22,6 +22,11 @@ export interface MarketplaceItemStats {
   marketplaceItemId: string;
   referenceCode: string | null;
   sellerUsername: string | null;
+  itemName: string | null;
+  country: string | null;
+  listingType: 'sale' | 'auction';
+  status: string | null;
+  isArchived: boolean;
   totalViews: number;
   sourceClicks: number;
   chatMessages: number;
@@ -322,10 +327,28 @@ export const statisticsService = {
       marketplaceItemId: item.marketplace_item_id,
       referenceCode: item.reference_code,
       sellerUsername: item.seller_username,
+      itemName: item.item_name ?? null,
+      country: item.country ?? null,
+      listingType: item.listing_type === 'auction' ? 'auction' : 'sale',
+      status: item.status ?? null,
+      isArchived: Boolean(item.is_archived),
       totalViews: Number(item.total_views),
       sourceClicks: Number(item.source_clicks),
       chatMessages: Number(item.chat_messages)
     }));
+  },
+
+  // Super-admin listing controls (client 8.2 §2); the DB enforces the role.
+  async adminRemoveMarketplaceItem(itemId: string): Promise<boolean> {
+    const { data, error } = await (supabase.rpc as any)('admin_remove_marketplace_item', { p_item_id: itemId });
+    if (error) console.error('Error removing marketplace item:', error);
+    return !error && data === true;
+  },
+
+  async adminArchiveMarketplaceItem(itemId: string): Promise<boolean> {
+    const { data, error } = await (supabase.rpc as any)('admin_archive_marketplace_item', { p_item_id: itemId });
+    if (error) console.error('Error archiving marketplace item:', error);
+    return !error && data === true;
   },
 
   async getChatDigestConsentStats(): Promise<ChatDigestConsentStats | null> {

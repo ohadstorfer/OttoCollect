@@ -22,6 +22,7 @@ interface BanknoteFilterMarketplaceProps {
   availableCategories?: FilterOption[];
   availableTypes?: FilterOption[];
   availableCountries?: FilterOption[];
+  extraActions?: React.ReactNode;
 }
 
 export const BanknoteFilterMarketplace: React.FC<BanknoteFilterMarketplaceProps> = ({
@@ -34,6 +35,7 @@ export const BanknoteFilterMarketplace: React.FC<BanknoteFilterMarketplaceProps>
   availableCategories: externalCategories,
   availableTypes: externalTypes,
   availableCountries: externalCountries,
+  extraActions,
 }) => {
   const { toast } = useToast();
   const { user } = useAuth();
@@ -338,6 +340,8 @@ export const BanknoteFilterMarketplace: React.FC<BanknoteFilterMarketplaceProps>
         onViewModeChange={onViewModeChange}
         countries={externalCountries || availableCountries}
         hideSort
+        countriesOnly
+        extraActions={extraActions}
       />
     </div>
   );

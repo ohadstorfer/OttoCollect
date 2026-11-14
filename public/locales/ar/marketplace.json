@@ -160,7 +160,7 @@
     "showUpcomingAuctions": "عرض المزادات القادمة ({{count}})",
     "hideUpcomingAuctions": "إخفاء المزادات القادمة",
     "allCountries": "كل الدول",
-    "upcomingFirst": "الأقرب أولاً",
+    "upcomingFirst": "الأحدث والقادم أولاً",
     "yourListings": "مسوداتك وعناصرك المعلقة",
     "referenceId": "مرجع",
     "priceRealizedLabel": "السعر النهائي: {{price}}",

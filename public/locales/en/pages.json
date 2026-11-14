@@ -142,17 +142,17 @@
   "home": {
     "hero": {
       "title": "OttoCollect",
-      "subtitle": "Discover the Legacy of Ottoman empire and it's successor countries Banknotes",
+      "subtitle": "Discover the legacy of the Ottoman Empire and its successor countries' banknotes",
       "description": "Explore, collect, and trade historical banknotes from across regions and eras. Join our community of passionate collectors.",
       "exploreButton": "Explore Catalogues",
       "joinButton": "Join Community"
     },
     "features": {
       "title": "Complete Platform for Collectors",
-      "subtitle": "Everything you need to manage, showcase, and grow your Ottoman and its successor countries banknotes collection",
+      "subtitle": "Everything you need to manage, showcase, and grow your collection of Ottoman and successor-country banknotes",
       "catalogues": {
         "title": "Catalogues",
-        "description": "Browse comprehensive catalogues of Ottoman and its successor countries/authorities banknotes with detailed information"
+        "description": "Browse comprehensive catalogues of banknotes from the Ottoman Empire and its successor countries/authorities with detailed information"
       },
       "collection": {
         "title": "Collection Management",
@@ -169,7 +169,7 @@
     },
     "communityDiscussions": {
       "title": "Community Discussions",
-      "description": "Join the conversation with fellow Ottoman and it's successor countries banknotes collectors",
+      "description": "Join the conversation with fellow collectors of Ottoman and successor-country banknotes",
       "viewAllButton": "View All Discussions"
     },
     "marketplaceHighlights": {
@@ -196,7 +196,7 @@
     },
     "countries": {
       "header": "Our full list of banknotes catalogues and collections",
-      "subtitle": "Ottoman Empire's successor countries/authorities since 1840 to the present days",
+      "subtitle": "Ottoman Empire's successor countries/authorities from 1840 to the present day",
       "ottomanEmpire": "Ottoman Empire",
       "middleEastCountries": {
         "turkey": "Turkey",
@@ -270,10 +270,10 @@
     },
     "platformFeatures": {
       "title": "Comprehensive Platform for Collectors",
-      "subtitle": "Everything you need to manage, showcase, and grow your Ottoman and it's successor countries banknotes collection",
+      "subtitle": "Everything you need to manage, showcase, and grow your collection of Ottoman and successor-country banknotes",
       "catalogues": {
         "title": "Catalogues",
-        "description": "Browse comprehensive catalogues of Ottoman and its successor countries/authorities banknotes"
+        "description": "Browse comprehensive catalogues of banknotes from the Ottoman Empire and its successor countries/authorities"
       },
       "collectionTools": {
         "title": "Collection Tools",

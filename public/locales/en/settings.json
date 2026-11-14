@@ -47,5 +47,9 @@
       "updating": "Updating...",
       "changePassword": "Change Password"
     }
+  },
+  "notificationsSection": {
+    "title": "Email notifications",
+    "description": "Choose which emails OttoCollect sends you"
   }
 }

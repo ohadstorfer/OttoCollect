@@ -1,4 +1,13 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Archive, Search, Trash2 } from 'lucide-react';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import {
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTranslation } from 'react-i18next';
@@ -10,6 +19,47 @@ export const MarketplaceStatsSection: React.FC = () => {
   const [items, setItems] = useState<MarketplaceItemStats[]>([]);
   const [consent, setConsent] = useState<ChatDigestConsentStats | null>(null);
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState('');
+  const [pending, setPending] = useState<{ action: 'remove' | 'archive'; item: MarketplaceItemStats } | null>(null);
+  const [busyId, setBusyId] = useState<string | null>(null);
+  const { toast } = useToast();
+
+  // Client 8.2 §1: search by item name or reference number (also matches the
+  // seller, which is handy). Reference matching ignores the display spacing.
+  const filteredItems = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return items;
+    const qCompact = q.replace(/\s+/g, '');
+    return items.filter((item) => {
+      const ref = (item.referenceCode ?? '').toLowerCase();
+      return (
+        (item.itemName ?? '').toLowerCase().includes(q) ||
+        (item.sellerUsername ?? '').toLowerCase().includes(q) ||
+        ref.includes(qCompact) ||
+        (formatReferenceCode(item.referenceCode) ?? '').toLowerCase().includes(q)
+      );
+    });
+  }, [items, query]);
+
+  // Client 8.2 §2: super-admin delete (back to the seller's collection) / archive.
+  const runPending = async () => {
+    if (!pending) return;
+    const { action, item } = pending;
+    setPending(null);
+    setBusyId(item.marketplaceItemId);
+    const ok = action === 'remove'
+      ? await statisticsService.adminRemoveMarketplaceItem(item.marketplaceItemId)
+      : await statisticsService.adminArchiveMarketplaceItem(item.marketplaceItemId);
+    setBusyId(null);
+    if (!ok) {
+      toast({ title: t('statistics.marketplaceStats.actionError'), variant: 'destructive' });
+      return;
+    }
+    setItems((prev) => action === 'remove'
+      ? prev.filter((i) => i.marketplaceItemId !== item.marketplaceItemId)
+      : prev.map((i) => i.marketplaceItemId === item.marketplaceItemId ? { ...i, isArchived: true } : i));
+    toast({ title: t(action === 'remove' ? 'statistics.marketplaceStats.removedToast' : 'statistics.marketplaceStats.archivedToast') });
+  };
 
   useEffect(() => {
     Promise.all([statisticsService.getMarketplaceItemStats(), statisticsService.getChatDigestConsentStats()])
@@ -47,38 +97,110 @@ export const MarketplaceStatsSection: React.FC = () => {
         <CardHeader>
           <CardTitle><span>{t('statistics.marketplaceStats.itemsTitle')}</span></CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="space-y-4">
+          <div className="relative max-w-sm">
+            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={t('statistics.marketplaceStats.search')}
+              className="ps-9"
+            />
+          </div>
+          <div className="overflow-x-auto">
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>{t('statistics.marketplaceStats.reference')}</TableHead>
+                <TableHead>{t('statistics.marketplaceStats.item')}</TableHead>
                 <TableHead>{t('statistics.marketplaceStats.seller')}</TableHead>
                 <TableHead className="text-right">{t('statistics.marketplaceStats.views')}</TableHead>
                 <TableHead className="text-right">{t('statistics.marketplaceStats.sourceClicks')}</TableHead>
                 <TableHead className="text-right">{t('statistics.marketplaceStats.chatMessages')}</TableHead>
+                <TableHead className="text-right">{t('statistics.marketplaceStats.actions')}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {items.map((item) => (
+              {filteredItems.map((item) => (
                 <TableRow key={item.marketplaceItemId}>
-                  <TableCell className="font-medium">{formatReferenceCode(item.referenceCode) ?? '—'}</TableCell>
+                  <TableCell className="font-medium whitespace-nowrap">{formatReferenceCode(item.referenceCode) ?? '—'}</TableCell>
+                  <TableCell>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span>{item.itemName ?? '—'}</span>
+                      <Badge variant="outline" className="text-[10px] font-normal">
+                        {t(item.listingType === 'auction' ? 'statistics.marketplaceStats.auction' : 'statistics.marketplaceStats.sale')}
+                      </Badge>
+                      {item.isArchived && (
+                        <Badge variant="secondary" className="text-[10px] font-normal">{t('statistics.marketplaceStats.archived')}</Badge>
+                      )}
+                    </div>
+                    {item.country && <div className="text-xs text-muted-foreground">{item.country}</div>}
+                  </TableCell>
                   <TableCell className="text-muted-foreground">{item.sellerUsername ?? '—'}</TableCell>
                   <TableCell className="text-right tabular-nums">{item.totalViews.toLocaleString()}</TableCell>
                   <TableCell className="text-right tabular-nums">{item.sourceClicks.toLocaleString()}</TableCell>
                   <TableCell className="text-right tabular-nums">{item.chatMessages.toLocaleString()}</TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-1">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={item.isArchived || busyId === item.marketplaceItemId}
+                        onClick={() => setPending({ action: 'archive', item })}
+                        className="h-8 gap-1 transition-transform duration-150 active:scale-[0.97]"
+                      >
+                        <Archive className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">{t('statistics.marketplaceStats.archive')}</span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busyId === item.marketplaceItemId}
+                        onClick={() => setPending({ action: 'remove', item })}
+                        className="h-8 gap-1 text-destructive hover:text-destructive transition-transform duration-150 active:scale-[0.97]"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">{t('statistics.marketplaceStats.remove')}</span>
+                      </Button>
+                    </div>
+                  </TableCell>
                 </TableRow>
               ))}
-              {items.length === 0 && (
+              {filteredItems.length === 0 && (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center text-muted-foreground">
-                    {t('statistics.marketplaceStats.noItems')}
+                  <TableCell colSpan={7} className="text-center text-muted-foreground">
+                    {items.length === 0 ? t('statistics.marketplaceStats.noItems') : t('statistics.marketplaceStats.noMatches')}
                   </TableCell>
                 </TableRow>
               )}
             </TableBody>
           </Table>
+          </div>
         </CardContent>
       </Card>
+
+      <AlertDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              <span>{t(pending?.action === 'remove' ? 'statistics.marketplaceStats.confirmRemoveTitle' : 'statistics.marketplaceStats.confirmArchiveTitle')}</span>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {pending && <span className="block font-medium text-foreground mb-1">{pending.item.itemName ?? formatReferenceCode(pending.item.referenceCode)} — {pending.item.sellerUsername}</span>}
+              {t(pending?.action === 'remove' ? 'statistics.marketplaceStats.confirmRemoveBody' : 'statistics.marketplaceStats.confirmArchiveBody')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t('statistics.marketplaceStats.cancel')}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={runPending}
+              className={pending?.action === 'remove' ? 'bg-destructive text-destructive-foreground hover:bg-destructive/90' : undefined}
+            >
+              {t(pending?.action === 'remove' ? 'statistics.marketplaceStats.remove' : 'statistics.marketplaceStats.archive')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };

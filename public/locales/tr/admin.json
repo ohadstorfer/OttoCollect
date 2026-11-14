@@ -415,7 +415,24 @@
       "views": "Ziyaretler",
       "sourceClicks": "Bağlantı ziyaretleri",
       "chatMessages": "Sohbet mesajları",
-      "noItems": "Henüz pazar yeri ürünü yok"
+      "noItems": "Henüz pazar yeri ürünü yok",
+      "item": "Ürün",
+      "actions": "İşlemler",
+      "search": "Ürün adı veya referans no. ile ara",
+      "noMatches": "Aramanızla eşleşen ürün yok",
+      "archive": "Arşivle",
+      "remove": "Sil",
+      "archived": "Arşivde",
+      "archivedToast": "Ürün arşive taşındı",
+      "removedToast": "Ürün kaldırıldı — satıcının koleksiyonuna geri döndü",
+      "actionError": "İşlem tamamlanamadı",
+      "confirmRemoveTitle": "Bu ilan silinsin mi?",
+      "confirmRemoveBody": "Ürün pazar yerinden kaldırılacak ve satıcının koleksiyonuna (satışta olmadan) geri dönecek. Bu işlem geri alınamaz.",
+      "confirmArchiveTitle": "Bu ilan arşive taşınsın mı?",
+      "confirmArchiveBody": "Ürün, pazar yerinde aktif ilanların altına taşınacak.",
+      "cancel": "İptal",
+      "auction": "Müzayede",
+      "sale": "Hemen al"
     }
   }
 }

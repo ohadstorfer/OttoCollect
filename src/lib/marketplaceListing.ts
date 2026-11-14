@@ -228,21 +228,34 @@ export function sortUpcomingFirst<T extends SectionableListing>(items: T[], now:
   return [...sortByAuctionDate(upcoming), ...sortNewestFirst(buyNow), ...sortNewestFirst(past)];
 }
 
-const HOMEPAGE_LISTINGS = 4;
+export const HOMEPAGE_LISTINGS = 4;
 const HOMEPAGE_AUCTIONS = 3;
+const HOMEPAGE_MAX_PAGES = 6;
 
 /**
- * The homepage's four listings (client remark 8.1 §7): three active auctions and
- * one buy-now. Whichever kind runs short is topped up from the other.
+ * The homepage highlight listings, in pages of four (client remarks 8.1 §7,
+ * 8.2 §6): each page is the next three active auctions plus the next buy-now.
+ * Whichever kind runs short is topped up from the other. The slider shows one
+ * page at a time on desktop and one listing at a time on phones.
  */
-export function selectHomepageListings<T extends SectionableListing>(items: T[], now: number = Date.now()): T[] {
+export function selectHomepageListings<T extends SectionableListing>(
+  items: T[],
+  now: number = Date.now(),
+  maxPages: number = HOMEPAGE_MAX_PAGES,
+): T[] {
   const live = items.filter((i) => !isListingArchived(i, now));
   const auctions = sortByAuctionDate(live.filter((i) => isUpcomingAuction(i, now)));
   const buyNow = sortNewestFirst(live.filter((i) => i.listing_type !== 'auction' && !i.is_sold));
-  const pickedAuctions = auctions.slice(0, HOMEPAGE_AUCTIONS);
-  const pickedBuyNow = buyNow.slice(0, HOMEPAGE_LISTINGS - pickedAuctions.length);
-  const topUp = auctions.slice(HOMEPAGE_AUCTIONS, HOMEPAGE_AUCTIONS + HOMEPAGE_LISTINGS - pickedAuctions.length - pickedBuyNow.length);
-  return [...pickedAuctions, ...topUp, ...pickedBuyNow];
+  const out: T[] = [];
+  let a = 0;
+  let b = 0;
+  for (let page = 0; page < maxPages && (a < auctions.length || b < buyNow.length); page++) {
+    const start = out.length;
+    while (out.length - start < HOMEPAGE_AUCTIONS && a < auctions.length) out.push(auctions[a++]);
+    while (out.length - start < HOMEPAGE_LISTINGS && b < buyNow.length) out.push(buyNow[b++]);
+    while (out.length - start < HOMEPAGE_LISTINGS && a < auctions.length) out.push(auctions[a++]);
+  }
+  return out;
 }
 
 /**

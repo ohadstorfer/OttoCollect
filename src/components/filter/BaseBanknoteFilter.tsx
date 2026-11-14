@@ -62,6 +62,8 @@ export type BaseBanknoteFilterProps = {
   countryNameTr?: string;
   countries?: FilterOption[]; // Add countries support for marketplace
   hideSort?: boolean; // Marketplace rev1.50: spec ordering replaces user sort
+  countriesOnly?: boolean; // Marketplace (client 8.2 §5c): sheet shows only the country filter
+  extraActions?: React.ReactNode; // Rendered in the same row as the Filter button (client 8.2 §5a)
 };
 
 export const BaseBanknoteFilter: React.FC<BaseBanknoteFilterProps> = ({
@@ -84,7 +86,9 @@ export const BaseBanknoteFilter: React.FC<BaseBanknoteFilterProps> = ({
   countryName,
   countryNameAr,
   countryNameTr,
-  countries = []
+  countries = [],
+  countriesOnly = false,
+  extraActions,
 }) => {
   const isMobile = useIsMobile();
   const navigate = useNavigate();
@@ -629,16 +633,22 @@ export const BaseBanknoteFilter: React.FC<BaseBanknoteFilterProps> = ({
         </div>
 
         {/* Filter and Sort buttons */}
-        <div className="grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto">
+        <div className={cn(
+          extraActions ? "flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto" : "grid grid-cols-2 sm:flex gap-2 w-full sm:w-auto"
+        )}>
           <Sheet open={isCategorySheetOpen} onOpenChange={setIsCategorySheetOpen}>
             <SheetTrigger asChild>
               <Button 
                 variant="outline" 
-                className="w-full sm:w-auto flex items-center justify-center gap-2"
+                size={extraActions ? "sm" : "default"}
+                className={cn(
+                  "flex items-center justify-center gap-1.5 sm:gap-2",
+                  extraActions ? "shrink-0 px-2.5 sm:px-3 transition-transform duration-150 active:scale-[0.97]" : "w-full sm:w-auto"
+                )}
                 disabled={isLoading}
               >
                 <Filter className="h-4 w-4" />
-                <span>{tWithFallback('filters.title', 'Filter')}</span>
+                <span className={cn(extraActions && "sr-only sm:not-sr-only")}>{tWithFallback('filters.title', 'Filter')}</span>
               </Button>
             </SheetTrigger>
             
@@ -679,6 +689,7 @@ export const BaseBanknoteFilter: React.FC<BaseBanknoteFilterProps> = ({
                   </div>
                 )}
                 
+                {!countriesOnly && (<>
                 <div>
                 <h4 className="font-medium mb-3"><span>{tWithFallback('categories.title', 'Categories')}</span></h4>
                   <div className="space-y-2">
@@ -735,8 +746,8 @@ export const BaseBanknoteFilter: React.FC<BaseBanknoteFilterProps> = ({
                     ))}
                   </div>
                 </div>
+                </>)}
 
-                
                 <SheetClose asChild>
                   <Button 
                     className="w-full"
@@ -801,6 +812,8 @@ export const BaseBanknoteFilter: React.FC<BaseBanknoteFilterProps> = ({
             </SheetContent>
           </Sheet>
           )}
+
+          {extraActions}
         </div>
       </div>
     </div>

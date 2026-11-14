@@ -8,6 +8,7 @@ import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { getMarketplaceItemById, removeFromMarketplace } from "@/services/marketplaceService";
+import { useNow } from "@/hooks/useNow";
 import { MarketplaceItem, UserRank } from "@/types";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/context/AuthContext";
@@ -46,6 +47,18 @@ const MarketplaceItemDetailUnlisted = () => {
   const { toast } = useToast();
   const { user } = useAuth();
   const navigate = useNavigate();
+  // Ticks so the Price Realized input opens right at auction start (client 8.2 §4).
+  const now = useNow();
+
+  // Back goes to the previous in-app page when there is one; when the item was
+  // opened directly (shared link, search engine, new tab, static page) there is
+  // no in-app history, so navigate(-1) would leave the site — fall back to the
+  // marketplace instead.
+  const goBack = () => {
+    const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+    if (idx > 0) navigate(-1);
+    else navigate("/marketplace", { replace: true });
+  };
   const { t } = useTranslation(['marketplace']);
   const { direction } = useLanguage();
 
@@ -113,7 +126,7 @@ const MarketplaceItemDetailUnlisted = () => {
           description: tWithFallback('actions.itemRemovedFromMarketplaceDescription', 'Your item has been removed from the marketplace and is no longer for sale.'),
         });
         // Navigate back to collection or marketplace
-        navigate('/marketplace');
+        navigate('/marketplace', { replace: true });
       } else {
         throw new Error('Failed to remove item from marketplace');
       }
@@ -154,7 +167,7 @@ const MarketplaceItemDetailUnlisted = () => {
           </AlertDescription>
         </Alert>
 
-        <Button variant="outline" className="mt-4" onClick={() => navigate(-1)}>
+        <Button variant="outline" className="mt-4" onClick={goBack}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           {tWithFallback('actions.backToMarketplace', 'Back to Marketplace')}
         </Button>
@@ -168,7 +181,7 @@ const MarketplaceItemDetailUnlisted = () => {
 
   const isAuction = item.listing_type === 'auction';
   const isOwner = Boolean(user?.id && seller && user.id === seller.id);
-  const auctionEnded = isAuction && isListingEnded(item);
+  const auctionEnded = isAuction && isListingEnded(item, now);
   // Show the stored Price Realized in the input so it can be corrected, not just added.
   const realizedValue = realizedInput || (item.realized_price != null ? String(item.realized_price) : '');
 
@@ -210,7 +223,7 @@ const MarketplaceItemDetailUnlisted = () => {
   return (
     <div className="container py-8">
       <div className="flex items-center gap-2 mb-1">
-        <Button variant="ghost" size="sm" onClick={() => navigate(-1)}>
+        <Button variant="ghost" size="sm" onClick={goBack}>
           <ArrowLeft className="h-4 w-4 mr-2" />
           {tWithFallback('actions.back', 'Back')}
         </Button>
@@ -397,7 +410,7 @@ const MarketplaceItemDetailUnlisted = () => {
                 </div>
               )}
 
-              {/* Owner-only inline controls (spec §8.2) */}
+              {/* Owner-only inline controls (spec Â§8.2) */}
               {isOwner && !isAuction && item.status === 'Available' && (
                 <div className="mt-3 flex items-center gap-2">
                   <Checkbox

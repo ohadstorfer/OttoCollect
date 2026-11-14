@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
 import { setListingSold, setRealizedPrice } from "@/services/marketplaceService";
+import { useNow } from "@/hooks/useNow";
 import { cn } from "@/lib/utils";
 import { useState, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
@@ -55,6 +56,8 @@ const MarketplaceItem = ({ item, className, compact = false }: MarketplaceItemPr
     item.realized_price != null ? String(item.realized_price) : ''
   );
   const navigate = useNavigate();
+  // Ticks so the Price Realized input opens right at auction start (client 8.2 §4).
+  const now = useNow();
   const { user } = useAuth();
   const { toast } = useToast();
   const { direction, currentLanguage } = useLanguage();
@@ -104,7 +107,7 @@ const MarketplaceItem = ({ item, className, compact = false }: MarketplaceItemPr
 
   const isAuction = item.listing_type === 'auction';
   const isOwner = Boolean(user?.id && user.id === item.sellerId);
-  const auctionEnded = isAuction && isListingEnded(item);
+  const auctionEnded = isAuction && isListingEnded(item, now);
   const showSource = !compact && Boolean(item.external_listing_url && item.is_url_approved);
   const sourceHostname = getListingHostname(item.external_listing_url);
   const auctionDateTime = item.auction_at

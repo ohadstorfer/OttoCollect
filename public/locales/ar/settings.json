@@ -47,5 +47,9 @@
       "updating": "جاري التحديث...",
       "changePassword": "تغيير كلمة المرور"
     }
+  },
+  "notificationsSection": {
+    "title": "إشعارات البريد الإلكتروني",
+    "description": "اختر الرسائل التي يرسلها لك OttoCollect"
   }
 }

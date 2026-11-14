@@ -96,16 +96,19 @@ const BanknoteImageFrame: React.FC<BanknoteImageFrameProps> = ({
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState(false);
 
-  // Reserve space matching the detected orientation; default to the typical
-  // horizontal banknote ratio until orientation is known.
+  // Until the image loads, reserve space matching the detected orientation
+  // (default: the typical horizontal banknote ratio). Once loaded, the image
+  // sits at its natural size — no letterbox padding, square corners — the same
+  // way the collection detail page shows it (client 8.2 §7).
   const aspectClass = orientation === 'vertical' ? 'aspect-[2/3]' : 'aspect-[3/2]';
+  const settled = loaded && !error;
 
   return (
     <div
       className={cn(
-        "group relative w-full overflow-hidden rounded-md border bg-muted/40",
-        aspectClass,
-        onClick && "cursor-pointer"
+        "relative w-full overflow-hidden border",
+        !settled && cn(aspectClass, "bg-muted/40"),
+        onClick && "cursor-pointer transition-opacity hover:opacity-90"
       )}
       onClick={onClick}
       itemProp="image"
@@ -129,8 +132,8 @@ const BanknoteImageFrame: React.FC<BanknoteImageFrameProps> = ({
           onLoad={() => setLoaded(true)}
           onError={() => setError(true)}
           className={cn(
-            "absolute inset-0 h-full w-full object-contain transition-all duration-500 group-hover:scale-[1.02]",
-            loaded ? "opacity-100" : "opacity-0"
+            "transition-opacity duration-300",
+            settled ? "block w-full h-auto opacity-100" : "absolute inset-0 h-full w-full object-contain opacity-0"
           )}
         />
       )}
@@ -1009,7 +1012,7 @@ export default function BanknoteCatalogDetail({ id: propsId }: BanknoteCatalogDe
                   <p className="text-center text-muted-foreground py-8">{t('details.noCollectorsYet')}</p>
                 ) : (
                   collectorsData?.collectors.map((collector) => (
-                    <div key={collector.id} className="flex items-center justify-between">
+                    <div key={collector.id} className="flex items-center justify-between" onClickCapture={() => setShowCollectorsDialog(false)}>
                       <UserProfileLink
                         userId={collector.id}
                         username={collector.username || 'Unknown'}

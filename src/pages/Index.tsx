@@ -4,7 +4,7 @@ import { MOCK_BANKNOTES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useState } from "react";
-import { Search, Database, BookOpen, Users, DollarSign, ArrowLeft, ArrowRight } from "lucide-react";
+import { Search, Database, BookOpen, Users, DollarSign, ArrowLeft, ArrowRight, Store } from "lucide-react";
 import OptimizedImage from "@/components/ui/OptimizedImage";
 import LatestForumPosts from "@/components/home/LatestForumPosts";
 import MarketplaceHighlights from "@/components/home/MarketplaceHighlights";
@@ -421,24 +421,32 @@ const Index = () => {
 
       <section className={`py-20 ${featuresBgColor} border-y`}>
         <div className="container mx-auto px-4">
-          <div className="flex flex-col md:flex-row justify-between items-center mb-10">
-            <div className="reveal fade-right">
-              <h2 className={`text-3xl font-serif font-bold ${theme === 'light' ? 'text-ottoman-900' : 'text-parchment-500'} mb-3`} style={{ textAlign: direction === 'rtl' ? 'right' : 'left' }}>
+          <div className="mb-10 reveal fade-right">
+            <div className="flex items-center gap-3 mb-3">
+              <h2 className={`text-2xl sm:text-3xl font-serif font-bold ${theme === 'light' ? 'text-ottoman-900' : 'text-parchment-500'}`}>
                 <span>{t('home.marketplaceHighlights.title')}</span>
               </h2>
-              <p className={`${theme === 'light' ? 'text-ottoman-700' : 'text-ottoman-300'} max-w-2xl`} style={{ textAlign: direction === 'rtl' ? 'right' : 'left' }}>
-                {t('home.marketplaceHighlights.description')}
-              </p>
-            </div>
-            <div className="mt-4 md:mt-0 reveal fade-left">
-              <Link to="/marketplace">
-                <Button variant="outline" className={`${theme === 'light'
-                  ? 'border-ottoman-400 text-ottoman-800 hover:bg-ottoman-200/50'
-                  : 'border-ottoman-700 text-ottoman-100 hover:bg-ottoman-800/50'}`}>
-                  {t('home.marketplaceHighlights.visitButton')}
+              <Link
+                to="/marketplace"
+                aria-label={t('home.marketplaceHighlights.visitButton')}
+                title={t('home.marketplaceHighlights.visitButton')}
+                className="shrink-0"
+              >
+                <Button
+                  variant="outline"
+                  size="icon"
+                  tabIndex={-1}
+                  className={`h-10 w-10 transition-transform duration-150 ease-out active:scale-[0.96] ${theme === 'light'
+                    ? 'border-ottoman-400 text-ottoman-800 hover:bg-ottoman-200/50'
+                    : 'border-ottoman-700 text-ottoman-100 hover:bg-ottoman-800/50'}`}
+                >
+                  <Store className="h-5 w-5" />
                 </Button>
               </Link>
             </div>
+            <p className={`${theme === 'light' ? 'text-ottoman-700' : 'text-ottoman-300'} max-w-2xl`} style={{ textAlign: direction === 'rtl' ? 'right' : 'left' }}>
+              {t('home.marketplaceHighlights.description')}
+            </p>
           </div>
           <div className={`animate-floating ${direction === 'rtl' ? 'text-right' : 'text-left'}`}>
             <MarketplaceHighlights items={marketplaceItems} loading={loadingMarketplace} />
@@ -454,7 +462,7 @@ const Index = () => {
                 <span>{getTranslationOrFallback('home.countries.header', 'Our full list of banknotes catalogues and collections that will be supported')}</span>
               </h2>
               <p className={`text-lg ${theme === 'light' ? 'text-ottoman-700' : 'text-ottoman-200'}`} style={{ textAlign: direction === 'rtl' ? 'right' : 'left' }}>
-                {getTranslationOrFallback('home.countries.subtitle', "Ottoman Empire's successor countries from 1840 to the present days")}
+                {getTranslationOrFallback('home.countries.subtitle', "Ottoman Empire's successor countries from 1840 to the present day")}
               </p>
             </div>
 

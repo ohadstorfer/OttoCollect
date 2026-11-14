@@ -71,7 +71,7 @@ const CountryDetailCollection: React.FC<CountryDetailCollectionProps> = ({
 }) => {
   const { country } = useParams();
   const navigate = useNavigate();
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [sultanOrderMap, setSultanOrderMap] = useState<Map<string, number>>(new Map());
   const [isFullyLoaded, setIsFullyLoaded] = useState(false);
   const [showLoadingIndicator, setShowLoadingIndicator] = useState(false);
@@ -489,9 +489,12 @@ const CountryDetailCollection: React.FC<CountryDetailCollectionProps> = ({
     cfSetGroupMode(mode);
   }, [cfSetGroupMode]);
 
-  const isLoading = countryLoading || collectionDataLoading;
+  // While auth is still resolving there is no user id yet, so no fetch has run;
+  // keep the spinner instead of flashing the "Go to Filter" empty state.
+  const waitingForUser = !effectiveUserId && authLoading;
+  const isLoading = countryLoading || collectionDataLoading || waitingForUser;
 
-  
+
 
   // Determine the return path - if we're in profile view, it should return to profile
   const returnPath = userId ? `/profile/${user?.username}` : '/collection';
@@ -941,7 +944,7 @@ const CountryDetailCollection: React.FC<CountryDetailCollectionProps> = ({
           showSultanGroups={wishlistSortFields.includes('sultan')}
           viewMode={viewMode}
           countryId={countryId}
-          isLoading={collectionDataLoading}
+          isLoading={collectionDataLoading || waitingForUser}
           groupMode={groupMode}
           isOwner={isOwner}
           activeTab={activeTab}

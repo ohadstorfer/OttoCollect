@@ -323,16 +323,26 @@ describe('auction-date ordering', () => {
 
   it('picks three active auctions and one buy-now for the homepage', () => {
     const items = [auction('1', 1), auction('2', 2), auction('3', 3), auction('4', 4), buyNow('new', 1), buyNow('old', 9)];
-    expect(ids(selectHomepageListings(items, now))).toEqual(['1', '2', '3', 'new']);
+    expect(ids(selectHomepageListings(items, now)).slice(0, 4)).toEqual(['1', '2', '3', 'new']);
   });
 
   it('ignores past auctions and sold items, and tops up with buy-now', () => {
     const items = [auction('p', -1), auction('1', 1), buyNow('sold', 1, true), buyNow('a', 1), buyNow('b', 2), buyNow('c', 3), buyNow('d', 4)];
-    expect(ids(selectHomepageListings(items, now))).toEqual(['1', 'a', 'b', 'c']);
+    expect(ids(selectHomepageListings(items, now))).toEqual(['1', 'a', 'b', 'c', 'd']);
   });
 
   it('tops up with extra auctions when buy-now runs short', () => {
     const items = [auction('1', 1), auction('2', 2), auction('3', 3), auction('4', 4), auction('5', 5)];
-    expect(ids(selectHomepageListings(items, now))).toEqual(['1', '2', '3', '4']);
+    expect(ids(selectHomepageListings(items, now))).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  it('pages by the same rule: next three auctions + next buy-now', () => {
+    const items: any[] = [...[1, 2, 3, 4, 5, 6, 7].map((n) => auction(String(n), n)), buyNow('x', 1), buyNow('y', 2)];
+    expect(ids(selectHomepageListings(items, now))).toEqual(['1', '2', '3', 'x', '4', '5', '6', 'y', '7']);
+  });
+
+  it('caps at the page limit', () => {
+    const items = Array.from({ length: 40 }, (_, n) => auction(String(n), n + 1));
+    expect(selectHomepageListings(items, now, 2)).toHaveLength(8);
   });
 });

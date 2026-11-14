@@ -6919,7 +6919,7 @@ function generateHomePageHTML(forumPosts, marketplaceItems1, countries) {
     <section class="hero-section">
       <h1 class="hero-title">OttoCollect</h1>
       <img src="/OttoCollectIconHome.PNG" alt="OttoCollect Logo" class="hero-logo">
-      <h2 class="hero-subtitle">Discover the Legacy of Ottoman Empire and Its Successor Countries' Banknotes</h2>
+      <h2 class="hero-subtitle">Discover the legacy of the Ottoman Empire and its successor countries' banknotes</h2>
       <p class="hero-description">
         Explore, collect, and trade historical banknotes from across regions and eras. Join our community of passionate collectors.
       </p>
@@ -6933,14 +6933,14 @@ function generateHomePageHTML(forumPosts, marketplaceItems1, countries) {
     <section class="features-section">
       <h2 class="features-title">Complete Platform for Collectors</h2>
       <p class="hero-description">
-        Everything you need to manage, showcase, and grow your Ottoman and its successor countries banknotes collection
+        Everything you need to manage, showcase, and grow your collection of Ottoman and successor-country banknotes
       </p>
       <div class="features-grid">
         <div class="feature-card" onclick="window.location.href='/catalog'">
           <div class="feature-icon">📚</div>
           <h3 class="feature-title">Catalogues</h3>
           <p class="feature-description">
-            Browse comprehensive catalogues of Ottoman and its successor countries/authorities banknotes with detailed information
+            Browse comprehensive catalogues of banknotes from the Ottoman Empire and its successor countries/authorities with detailed information
           </p>
         </div>
         
@@ -6997,7 +6997,7 @@ function generateHomePageHTML(forumPosts, marketplaceItems1, countries) {
     <section class="section">
       <h2 class="section-title">Our full list of banknotes catalogues and collections</h2>
       <p class="section-description">
-        Ottoman Empire's successor countries/authorities since 1840 to the present days
+        Ottoman Empire's successor countries/authorities from 1840 to the present day
       </p>
       ${generateCountriesList()}
     </section>
@@ -7520,7 +7520,7 @@ function generateAboutPageHTML() {
         <div class="feature-card">
           <div class="feature-icon">🗄️</div>
           <div class="feature-title">Catalogues</div>
-          <div class="feature-description">Browse comprehensive catalogues of Ottoman and its successor countries/authorities banknotes with detailed information</div>
+          <div class="feature-description">Browse comprehensive catalogues of banknotes from the Ottoman Empire and its successor countries/authorities with detailed information</div>
         </div>
         
         <div class="feature-card">
