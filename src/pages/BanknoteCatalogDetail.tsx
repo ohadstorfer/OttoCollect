@@ -54,6 +54,7 @@ import { getInitials } from "@/lib/utils";
 import UserProfileLink from "@/components/common/UserProfileLink";
 import ImagePreview from "@/components/shared/ImagePreview";
 import SEOHead from "@/components/seo/SEOHead";
+import { supabase } from "@/integrations/supabase/client";
 import { AuthRequiredDialog } from "@/components/auth/AuthRequiredDialog";
 
 interface LabelValuePairProps {
@@ -199,6 +200,24 @@ export default function BanknoteCatalogDetail({ id: propsId }: BanknoteCatalogDe
     queryKey: ["banknoteDetail", id],
     queryFn: () => fetchBanknoteDetail(id || ""),
     enabled: !!id,
+  });
+
+  // How many approved varieties share this banknote's base Pick number. With 2+
+  // we link to the Pick family page (/catalog/:country/pick/:pick).
+  const { data: familySize = 0 } = useQuery({
+    queryKey: ["banknoteFamilySize", banknote?.country, banknote?.pickNumber],
+    queryFn: async () => {
+      const { count, error } = await supabase
+        .from("detailed_banknotes")
+        .select("id", { count: "exact", head: true })
+        .eq("country", banknote!.country)
+        .eq("pick_number", banknote!.pickNumber!)
+        .eq("is_approved", true);
+      if (error) throw error;
+      return count ?? 0;
+    },
+    enabled: Boolean(banknote?.country && banknote?.pickNumber),
+    staleTime: 10 * 60 * 1000,
   });
 
   // Fetch collectors data
@@ -783,6 +802,14 @@ export default function BanknoteCatalogDetail({ id: propsId }: BanknoteCatalogDe
     </>
   )}
 </p>
+              {familySize > 1 && banknote?.pickNumber && (
+                <Link
+                  to={`/catalog/${encodeURIComponent(banknote.country)}/pick/${encodeURIComponent(banknote.pickNumber)}`}
+                  className="mt-1 text-sm font-medium text-ottoman-700 dark:text-ottoman-300 hover:underline"
+                >
+                  {t('family.seeFamily', { count: familySize, pick: banknote.pickNumber })}
+                </Link>
+              )}
 
               </div>
             </div>

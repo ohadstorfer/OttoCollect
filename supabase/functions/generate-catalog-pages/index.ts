@@ -48,6 +48,30 @@ function metaDescription(text: unknown, max = 155): string {
 // SHOULD have a static page (approved + has a front image). Lists the bucket and
 // deletes every catalog-banknote file whose id is not in that set, so it also
 // catches hard-deleted rows the incremental query can't see.
+// Remove catalog-family-*.html files that are not in `keep` (family dissolved,
+// country hidden, varieties unapproved). Only called in full mode.
+async function purgeOrphanFamilyPages(supabase: any, keep: Set<string>): Promise<string[]> {
+  const PREFIX = 'catalog-family-';
+  const toRemove: string[] = [];
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await supabase.storage
+      .from('static-pages')
+      .list('', { limit: 1000, offset, search: PREFIX });
+    if (error) { console.error('purgeOrphanFamilyPages list error:', error); return []; }
+    if (!data || data.length === 0) break;
+    for (const obj of data) {
+      const name: string = obj?.name || '';
+      if (name.startsWith(PREFIX) && name.endsWith('.html') && !keep.has(name)) toRemove.push(name);
+    }
+    if (data.length < 1000) break;
+  }
+  if (!toRemove.length) return [];
+  const { error } = await supabase.storage.from('static-pages').remove(toRemove);
+  if (error) { console.error('purgeOrphanFamilyPages remove error:', error); return []; }
+  console.log(`purgeOrphanFamilyPages: removed ${toRemove.length} file(s)`);
+  return toRemove;
+}
+
 async function purgeOrphanBanknotePages(
   supabase: any,
   indexableIds: Set<string>,
@@ -484,6 +508,38 @@ serve(async (req)=>{
           error: itemError.message
         });
       }
+    }
+    // Pick family pages (/catalog/:country/pick/:pick) for families with 2+
+    // varieties. Regenerate every family touched by this run's banknotes; the
+    // members come from the full index so the page is always complete.
+    const familyPages: string[] = [];
+    for (const group of familiesTouchedBy(banknotes || [], banknoteIndex)) {
+      const fileName = familyFileName(group[0].country, varietyValue(group[0].pick_number));
+      try {
+        const html = generateFamilyPageHTML(group);
+        const { error: uploadError } = await supabase.storage.from('static-pages').upload(fileName, html, {
+          contentType: 'text/html',
+          upsert: true,
+          cacheControl: '3600'
+        });
+        if (uploadError) {
+          console.error(`Error uploading ${fileName}:`, uploadError);
+          errors.push({ id: fileName, error: uploadError.message });
+        } else {
+          familyPages.push(fileName);
+          generatedPages.push(fileName.replace(/\.html$/, ''));
+        }
+      } catch (familyError) {
+        console.error(`Error processing family ${fileName}:`, familyError);
+        errors.push({ id: fileName, error: (familyError as Error).message });
+      }
+    }
+    console.log(`Family pages generated: ${familyPages.length}`);
+    // Full mode: drop family pages whose family no longer has 2+ varieties.
+    if (!incremental) {
+      const keep = new Set(familiesTouchedBy(allBanknotes, banknoteIndex)
+        .map(g => familyFileName(g[0].country, varietyValue(g[0].pick_number))));
+      await purgeOrphanFamilyPages(supabase, keep);
     }
     // Purge orphaned catalog-banknote static files so stale HTML for a banknote
     // that lost its image / approval / was deleted stops being served (HTTP 200)
@@ -1017,14 +1073,343 @@ function buildBanknoteIndex(banknotes: any[]) {
       (byCountryFaceValue[`${b.country}::${b.face_value}`] ||= []).push(b);
     }
   }
-  return { bySultan, byPrinter, byCountry, byCountryFaceValue };
+  // "Families": varieties catalogued under the same base Pick number in the same
+  // country (e.g. Ottoman Pick 25 → 25a1, 25a2 … 25c1). This is how collectors
+  // group them, and each family with 2+ varieties gets its own page.
+  const byFamily: Record<string, any[]> = {};
+  // "Twins": banknotes that share country + face value + year and therefore look
+  // like the same note to Google. Used as a fallback when a banknote has no
+  // family siblings (e.g. Jordan 10 dinars 1959 Pick 12 vs Pick 16).
+  const byTwinKey: Record<string, any[]> = {};
+  for (const b of banknotes || []) {
+    const fk = familyKey(b);
+    if (fk) (byFamily[fk] ||= []).push(b);
+    const key = twinKey(b);
+    if (key) (byTwinKey[key] ||= []).push(b);
+  }
+  for (const list of Object.values(byFamily)) list.sort(comparePick);
+  return { bySultan, byPrinter, byCountry, byCountryFaceValue, byFamily, byTwinKey };
+}
+
+function familyKey(b: any): string | null {
+  const pick = varietyValue(b.pick_number);
+  if (!b.country || !pick) return null;
+  return `${b.country}::${pick}`;
+}
+
+function familyUrl(country: string, pick: string): string {
+  return `/catalog/${encodeURIComponent(country)}/pick/${encodeURIComponent(pick)}`;
+}
+
+function familyFileName(country: string, pick: string): string {
+  return `catalog-family-${encodeURIComponent(country)}-${encodeURIComponent(pick)}.html`;
+}
+
+function comparePick(a: any, b: any): number {
+  return banknotePickRef(a).localeCompare(banknotePickRef(b), 'en', { numeric: true });
+}
+
+function twinKey(b: any): string | null {
+  const year = b.gregorian_year || b.islamic_year;
+  if (!b.country || !b.face_value || !year) return null;
+  return `${b.country}::${String(b.face_value).trim().toLowerCase()}::${String(year).trim()}`;
+}
+
+// Normalise a field for comparison/display: arrays (signatures) become
+// "A / B", empty values become ''.
+function varietyValue(v: unknown): string {
+  if (v === null || v === undefined) return '';
+  if (Array.isArray(v)) return v.map(x => String(x ?? '').trim()).filter(Boolean).join(' / ');
+  return String(v).trim();
+}
+
+// Fields that distinguish varieties, in order of preference. `short` is the
+// wording used in <title>/H1 (null = table only, e.g. the year is already in the
+// title), `label` is the comparison-table header.
+// `maxLen`: skip the field in titles when its value is longer (free-text fields).
+const VARIETY_FIELDS: { key: string; label: string; short: ((v: string) => string) | null; maxLen?: number }[] = [
+  { key: 'gregorian_year', label: 'Year', short: null },
+  { key: 'signatures_front', label: 'Front signatures', short: v => `signatures ${v}`, maxLen: 45 },
+  { key: 'signatures_back', label: 'Back signatures', short: v => `back signature ${v}`, maxLen: 45 },
+  { key: 'seal_names', label: 'Seal', short: v => `seal ${v}`, maxLen: 40 },
+  { key: 'printer', label: 'Printer', short: v => `printed by ${v}`, maxLen: 45 },
+  { key: 'islamic_year', label: 'Islamic date', short: v => `dated ${v}`, maxLen: 30 },
+  { key: 'serial_numbering', label: 'Serial series', short: v => `series ${v}`, maxLen: 30 },
+  { key: 'turk_catalog_number', label: 'Turkish catalog number', short: v => v, maxLen: 30 },
+  { key: 'sultan_name', label: 'Ruler', short: v => v, maxLen: 30 },
+  { key: 'type', label: 'Type', short: v => v, maxLen: 24 },
+  { key: 'colors', label: 'Colors', short: v => v, maxLen: 24 },
+  { key: 'security_element', label: 'Security element', short: v => v, maxLen: 24 },
+  { key: 'dimensions', label: 'Dimensions', short: v => v, maxLen: 24 },
+];
+
+function labelInProse(label: string): string {
+  return label.toLowerCase().replace('islamic', 'Islamic').replace('turkish', 'Turkish');
+}
+
+function banknotePickRef(b: any): string {
+  return varietyValue(b.extended_pick_number || b.pick_number || b.turk_catalog_number);
+}
+
+type VarietyDiff = { key: string; label: string; value: string; short: string };
+
+// Fields whose values are not all equal within a group (comparison columns).
+function varyingFields(group: any[]) {
+  return VARIETY_FIELDS.filter(f => new Set(group.map((b: any) => varietyValue(b[f.key]))).size > 1);
+}
+
+// Smallest set (max 2) of fields that best singles `banknote` out of `group`,
+// chosen greedily by how many siblings each field rules out.
+function distinguishingFields(banknote: any, group: any[]): VarietyDiff[] {
+  const fields = varyingFields(group).filter(f => {
+    const v = varietyValue(banknote[f.key]);
+    return f.short && v && (!f.maxLen || v.length <= f.maxLen);
+  });
+  const out: VarietyDiff[] = [];
+  let remaining = group.filter((b: any) => b.id !== banknote.id);
+  while (remaining.length && out.length < 2) {
+    let best: typeof fields[number] | null = null;
+    let bestLeft = remaining;
+    for (const f of fields) {
+      if (out.some(d => d.key === f.key)) continue;
+      const mine = varietyValue(banknote[f.key]);
+      const left = remaining.filter((b: any) => varietyValue(b[f.key]) === mine);
+      if (left.length < bestLeft.length) { best = f; bestLeft = left; }
+    }
+    if (!best) break;
+    const value = varietyValue(banknote[best.key]);
+    out.push({ key: best.key, label: best.label, value, short: best.short!(value) });
+    remaining = bestLeft;
+  }
+  return out;
+}
+
+// How a banknote relates to its siblings. Prefers the Pick family; falls back
+// to same value + year "twins" when the banknote is alone in its family.
+function getVarietyInfo(banknote: any, idx?: ReturnType<typeof buildBanknoteIndex>) {
+  const fk = familyKey(banknote);
+  const family = (fk && idx?.byFamily[fk]) || [];
+  const tk = twinKey(banknote);
+  const twinsGroup = (tk && idx?.byTwinKey[tk]) || [];
+  const kind: 'family' | 'twins' | null = family.length > 1 ? 'family' : twinsGroup.length > 1 ? 'twins' : null;
+  const group = kind === 'family' ? family : kind === 'twins' ? twinsGroup : [];
+  const siblings = group.filter((b: any) => b.id !== banknote.id);
+  return {
+    kind,
+    group,
+    siblings,
+    fields: kind ? varyingFields(group) : [],
+    distinguishing: kind ? distinguishingFields(banknote, group) : [],
+  };
+}
+
+// Comparison table of every variety in a group, linking to each one.
+function buildVarietyTable(group: any[], fields: typeof VARIETY_FIELDS, currentId?: string): string {
+  const cols = fields.slice(0, 5);
+  if (!cols.length) return '';
+  const rows = [...group].sort(comparePick).map((b: any) => {
+    const ref = banknotePickRef(b) || '—';
+    const pickCell = b.id === currentId
+      ? `<strong>${escapeHtml(ref)} (this page)</strong>`
+      : `<a href="/catalog-banknote/${b.id}" rel="related">${escapeHtml(ref)}</a>`;
+    const cells = cols.map(f => `<td>${escapeHtml(varietyValue(b[f.key]) || '—')}</td>`).join('');
+    return `          <tr><td>${pickCell}</td>${cells}</tr>`;
+  }).join('\n');
+  return `
+      <table class="variety-table">
+        <thead><tr><th>Pick</th>${cols.map(f => `<th>${escapeHtml(f.label)}</th>`).join('')}</tr></thead>
+        <tbody>
+${rows}
+        </tbody>
+      </table>`;
+}
+
+// "How this variety differs" section on a banknote page.
+function buildVarietyComparison(banknote: any, info: ReturnType<typeof getVarietyInfo>): string {
+  if (!info.kind) return '';
+  const year = banknote.gregorian_year || banknote.islamic_year || '';
+  const pick = banknotePickRef(banknote);
+  const base = `${banknote.face_value} ${banknote.country}${year ? ' ' + year : ''}`;
+  const allPicks = info.group.map((b: any) => banknotePickRef(b)).filter(Boolean)
+    .sort((a: string, b: string) => a.localeCompare(b, 'en', { numeric: true }));
+  const familyPick = varietyValue(banknote.pick_number);
+  const identified = info.distinguishing.length
+    ? ` <strong>${pick ? `Pick ${escapeHtml(pick)}` : 'This variety'}</strong> is identified by ${info.distinguishing.map(d => `${escapeHtml(labelInProse(d.label))} <strong>${escapeHtml(d.value)}</strong>`).join(' and ')}.`
+    : '';
+  let heading: string;
+  let intro: string;
+  if (info.kind === 'family') {
+    const url = familyUrl(banknote.country, familyPick);
+    heading = `Pick ${escapeHtml(familyPick)} family: ${info.group.length} varieties`;
+    intro = `This banknote is one of ${info.group.length} varieties catalogued as ${escapeHtml(banknote.country)} Pick ${escapeHtml(familyPick)} (${escapeHtml(allPicks.join(', '))}).${identified} <a href="${url}" rel="related">See all Pick ${escapeHtml(familyPick)} varieties side by side</a>.`;
+  } else {
+    heading = `How ${pick ? `Pick ${escapeHtml(pick)}` : 'this variety'} differs from similar ${escapeHtml(base)} banknotes`;
+    intro = `The catalog lists ${info.group.length} ${escapeHtml(base)} banknotes${allPicks.length > 1 ? ` (Pick ${escapeHtml(allPicks.join(', '))})` : ''}. They look alike and are told apart by the details below.${identified}`;
+  }
+  return `<section class="variety-comparison" aria-label="Varieties">
+      <h2><span>${heading}</span></h2>
+      <p>${intro}</p>${buildVarietyTable(info.group, info.fields, banknote.id)}
+    </section>`;
+}
+
+// Families with 2+ varieties that include at least one banknote of `subset`.
+function familiesTouchedBy(subset: any[], idx: ReturnType<typeof buildBanknoteIndex>) {
+  const keys = new Set<string>();
+  for (const b of subset) {
+    const fk = familyKey(b);
+    if (fk && (idx.byFamily[fk] || []).length > 1) keys.add(fk);
+  }
+  return [...keys].map(k => idx.byFamily[k]);
+}
+
+function yearRange(group: any[]): string {
+  const years = group.map((b: any) => Number(b.gregorian_year)).filter(y => !isNaN(y) && y > 0);
+  if (!years.length) {
+    const isl = [...new Set(group.map((b: any) => varietyValue(b.islamic_year)).filter(Boolean))];
+    return isl.length === 1 ? isl[0] : '';
+  }
+  const min = Math.min(...years), max = Math.max(...years);
+  return min === max ? String(min) : `${min}–${max}`;
+}
+
+// Standalone page for a Pick family: /catalog/:country/pick/:pick
+function generateFamilyPageHTML(group: any[]): string {
+  const first = group[0];
+  const country: string = first.country;
+  const pick = varietyValue(first.pick_number);
+  const url = `https://ottocollect.com${familyUrl(country, pick)}`;
+  const faceValues = [...new Set(group.map((b: any) => varietyValue(b.face_value)).filter(Boolean))].join(' / ');
+  const years = yearRange(group);
+  const n = group.length;
+  const picks = group.map(banknotePickRef).filter(Boolean);
+  const rulers = [...new Set(group.map((b: any) => varietyValue(b.sultan_name)).filter(Boolean))];
+  const printers = [...new Set(group.map((b: any) => varietyValue(b.printer)).filter(Boolean))];
+  const fields = varyingFields(group);
+  const diffLabels = fields.filter(f => f.key !== 'gregorian_year').slice(0, 3).map(f => labelInProse(f.label));
+
+  const rawTitle = `Pick ${pick} – ${faceValues} ${country} Banknote${years ? ' ' + years : ''} · ${n} varieties - OttoCollect`;
+  const h1 = `${country} Pick ${pick} – ${faceValues}${years ? ' ' + years : ''}`;
+  const meta = metaDescription(`All ${n} varieties of the ${faceValues} ${country} banknote, Pick ${pick} (${picks.join(', ')})${years ? `, ${years}` : ''}${rulers.length ? `, ${rulers.join(' / ')}` : ''}. Compared by ${diffLabels.length ? diffLabels.join(', ') : 'catalog details'}, with photos.`, 155);
+
+  const introParts = [
+    `The ${escapeHtml(faceValues)} ${escapeHtml(country)} banknote catalogued as <strong>Pick ${escapeHtml(pick)}</strong> exists in ${n} varieties: ${escapeHtml(picks.join(', '))}.`,
+    years ? `They were issued ${years.includes('–') ? 'between' : 'in'} ${escapeHtml(years.replace('–', ' and '))}` + (rulers.length ? ` under ${escapeHtml(rulers.join(' and '))}` : '') + (printers.length ? `, printed by ${escapeHtml(printers.join(' and '))}` : '') + '.' : '',
+    diffLabels.length ? `The varieties share the same design and are told apart by their ${escapeHtml(diffLabels.join(', '))}.` : '',
+  ].filter(Boolean).join(' ');
+
+  const cards = group.map((b: any) => {
+    const ref = banknotePickRef(b);
+    const img = b.front_picture_watermarked || b.front_picture_thumbnail;
+    const diff = distinguishingFields(b, group).map(d => d.short).join(', ');
+    const yr = b.gregorian_year || b.islamic_year || '';
+    const alt = `${b.face_value} ${country} banknote ${yr} - Pick ${ref}`;
+    return `      <a class="variety-card" href="/catalog-banknote/${b.id}">
+        ${img ? `<img src="${escapeHtml(img)}" alt="${escapeHtml(alt)}" loading="lazy">` : '<div class="no-image">No image yet</div>'}
+        <div class="variety-card-body">
+          <h3><span>Pick ${escapeHtml(ref)}</span></h3>
+          <p>${escapeHtml(`${b.face_value}${yr ? ' · ' + yr : ''}`)}</p>
+          ${diff ? `<p class="diff">${escapeHtml(diff)}</p>` : ''}
+        </div>
+      </a>`;
+  }).join('\n');
+
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'CollectionPage',
+    name: `${country} Pick ${pick} – ${faceValues}${years ? ' ' + years : ''}`,
+    url,
+    description: meta,
+    isPartOf: { '@type': 'WebSite', name: 'OttoCollect', url: 'https://ottocollect.com' },
+    mainEntity: {
+      '@type': 'ItemList',
+      numberOfItems: n,
+      itemListElement: group.map((b: any, i: number) => ({
+        '@type': 'ListItem',
+        position: i + 1,
+        url: `https://ottocollect.com/catalog-banknote/${b.id}`,
+        name: `${b.face_value} ${country} ${b.gregorian_year || b.islamic_year || ''} – Pick ${banknotePickRef(b)}`.replace(/\s+/g, ' '),
+        ...(b.front_picture_watermarked || b.front_picture_thumbnail ? { image: b.front_picture_watermarked || b.front_picture_thumbnail } : {}),
+      })),
+    },
+  };
+  const breadcrumb = {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Catalog', item: 'https://ottocollect.com/catalog' },
+      { '@type': 'ListItem', position: 2, name: country, item: `https://ottocollect.com/catalog/${encodeURIComponent(country)}` },
+      { '@type': 'ListItem', position: 3, name: `Pick ${pick}`, item: url },
+    ],
+  };
+  const ogImage = group.map((b: any) => b.front_picture_watermarked || b.front_picture_thumbnail).find(Boolean) || 'https://ottocollect.com/OttoCollectIcon.PNG';
+  const ldJson = (o: unknown) => JSON.stringify(o).replace(/</g, '\\u003c');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${escapeHtml(rawTitle)}</title>
+  <meta name="description" content="${meta}">
+  <link rel="canonical" href="${url}">
+  <meta name="robots" content="index, follow, max-image-preview:large">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="${escapeHtml(rawTitle)}">
+  <meta property="og:description" content="${meta}">
+  <meta property="og:url" content="${url}">
+  <meta property="og:image" content="${escapeHtml(ogImage)}">
+  <meta property="og:site_name" content="OttoCollect">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="application/ld+json">${ldJson(jsonLd)}</script>
+  <script type="application/ld+json">${ldJson(breadcrumb)}</script>
+  <style>
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f3ee; color: #222; line-height: 1.6; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px 16px 48px; }
+    nav.breadcrumb { font-size: 0.9rem; color: #666; margin-bottom: 12px; }
+    nav.breadcrumb a { color: #8a6d1d; text-decoration: none; }
+    h1 { font-size: 2rem; margin: 0 0 12px; }
+    .intro { font-size: 1.05rem; color: #333; max-width: 820px; }
+    .variety-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 16px; margin: 24px 0; }
+    .variety-card { background: white; border-radius: 10px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,0.08); color: inherit; text-decoration: none; display: flex; flex-direction: column; }
+    .variety-card img { width: 100%; height: 260px; object-fit: contain; background: #e8e6e1; }
+    .variety-card .no-image { height: 260px; display: flex; align-items: center; justify-content: center; background: #e8e6e1; color: #888; }
+    .variety-card-body { padding: 12px 14px 16px; }
+    .variety-card h3 { margin: 0 0 4px; font-size: 1.1rem; }
+    .variety-card p { margin: 0; color: #555; font-size: 0.95rem; }
+    .variety-card p.diff { color: #8a6d1d; margin-top: 4px; }
+    section.compare { background: white; border-radius: 10px; padding: 24px; box-shadow: 0 2px 8px rgba(0,0,0,0.08); overflow-x: auto; }
+    section.compare h2 { margin: 0 0 12px; font-size: 1.4rem; }
+    .variety-table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    .variety-table th, .variety-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid #eee; vertical-align: top; }
+    .variety-table th { color: #555; font-weight: 600; }
+    .variety-table a, .back a { color: #8a6d1d; }
+    .back { margin-top: 24px; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav class="breadcrumb" aria-label="Breadcrumb"><a href="/catalog">Catalog</a> › <a href="/catalog/${encodeURIComponent(country)}">${escapeHtml(country)}</a> › Pick ${escapeHtml(pick)}</nav>
+    <h1><span>${escapeHtml(h1)}</span></h1>
+    <p class="intro">${introParts}</p>
+    <div class="variety-grid">
+${cards}
+    </div>
+    <section class="compare">
+      <h2><span>Compare the ${n} varieties of Pick ${escapeHtml(pick)}</span></h2>${buildVarietyTable(group, fields)}
+    </section>
+    <p class="back"><a href="/catalog/${encodeURIComponent(country)}">View all ${escapeHtml(country)} banknotes</a></p>
+  </div>
+</body>
+</html>`;
 }
 
 // Anchor label used everywhere we link to a related banknote. Keeps the link
 // text descriptive ("5 para Ottoman Empire 1917") instead of generic.
 function relatedAnchorLabel(b: any): string {
   const year = b.gregorian_year || b.islamic_year || '';
-  return `${b.face_value || ''} ${b.country || ''}${year ? ' ' + year : ''}`.trim();
+  // Pick keeps anchors unique when several varieties share value + year.
+  const pick = banknotePickRef(b);
+  return `${b.face_value || ''} ${b.country || ''}${year ? ' ' + year : ''}${pick ? ` (Pick ${pick})` : ''}`.trim();
 }
 
 function renderRelatedList(banknotes: any[]): string {
@@ -1144,7 +1529,11 @@ function generateCatalogItemHTML(banknote, banknoteIndex?: ReturnType<typeof bui
   // extended Pick number is the catalog identifier that disambiguates them.
   const pickRef = banknote.extended_pick_number || banknote.pick_number || banknote.turk_catalog_number;
   const titleYear = banknote.gregorian_year || banknote.islamic_year || '';
-  const title = `${banknote.face_value} ${banknote.country} Banknote ${titleYear}${pickRef ? ` (Pick ${pickRef})` : ''} - OttoCollect`;
+  // Varieties that share value + country + year also get what sets them apart
+  // (signatures, printer, date, series…) so the title isn't just a Pick number.
+  const variety = getVarietyInfo(banknote, banknoteIndex);
+  const varietyShort = variety.distinguishing.map(d => d.short).join(', ');
+  const title = escapeHtml(`${banknote.face_value} ${banknote.country} Banknote ${titleYear}${pickRef ? ` (Pick ${pickRef}${varietyShort ? `, ${varietyShort}` : ''})` : (varietyShort ? ` (${varietyShort})` : '')} - OttoCollect`);
   // Description with comprehensive details
   const buildDescription = ()=>{
     let details = [];
@@ -1174,7 +1563,7 @@ function generateCatalogItemHTML(banknote, banknoteIndex?: ReturnType<typeof bui
   // Short, SERP-safe meta description (the long `description` above is kept for
   // the on-page body / JSON-LD). Caps at ~155 chars on a word boundary so Google
   // doesn't truncate mid-sentence.
-  const metaDesc = metaDescription(`Authentic ${banknote.face_value} ${banknote.country} banknote from ${banknote.gregorian_year || banknote.islamic_year || 'a historic period'}${banknote.extended_pick_number ? ` (Pick #${banknote.extended_pick_number})` : ''}. Rare historical currency catalogued for collectors on OttoCollect.`, 155);
+  const metaDesc = metaDescription(`Authentic ${banknote.face_value} ${banknote.country} banknote from ${banknote.gregorian_year || banknote.islamic_year || 'a historic period'}${banknote.extended_pick_number ? ` (Pick #${banknote.extended_pick_number})` : ''}${varietyShort ? `, the variety with ${varietyShort}` : ''}. Rare historical currency catalogued for collectors on OttoCollect.`, 155);
   // Generate structured data for SEO
   const generateStructuredData = ()=>{
     const images = [];
@@ -1552,6 +1941,46 @@ function generateCatalogItemHTML(banknote, banknoteIndex?: ReturnType<typeof bui
       color: #1f2937;
     }
 
+    .variety-comparison {
+      background: white;
+      border-radius: 8px;
+      padding: 28px 32px;
+      margin-top: 20px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+      overflow-x: auto;
+    }
+
+    .variety-comparison h2 {
+      font-size: 1.5rem;
+      margin: 0 0 16px;
+      color: #222;
+    }
+
+    .variety-comparison p {
+      margin: 0 0 16px;
+      color: #333;
+      line-height: 1.7;
+    }
+
+    .variety-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.95rem;
+    }
+
+    .variety-table th,
+    .variety-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid #eee;
+      vertical-align: top;
+    }
+
+    .variety-table th {
+      color: #555;
+      font-weight: 600;
+    }
+
     .related-links {
       background: #faf9f5;
       border-radius: 8px;
@@ -1635,8 +2064,8 @@ function generateCatalogItemHTML(banknote, banknoteIndex?: ReturnType<typeof bui
     <div class="header">
       <div class="back-arrow">←</div>
       <div class="header-info">
-        <h1>${banknote.face_value} ${banknote.country}</h1>
-        <div class="subtitle">${banknote.country}, ${banknote.gregorian_year || banknote.islamic_year}</div>
+        <h1><span>${escapeHtml(`${banknote.face_value} ${banknote.country}${titleYear ? ' ' + titleYear : ''}${pickRef ? ` – Pick ${pickRef}` : ''}`)}</span></h1>
+        <div class="subtitle">${banknote.country}, ${banknote.gregorian_year || banknote.islamic_year}${varietyShort ? ` · ${escapeHtml(varietyShort)}` : ''}</div>
       </div>
     </div>
 
@@ -1812,6 +2241,8 @@ function generateCatalogItemHTML(banknote, banknoteIndex?: ReturnType<typeof bui
 ${narrativeHtml}
     </section>` : '';
     })()}
+
+    ${buildVarietyComparison(banknote, variety)}
 
     ${banknoteIndex ? buildBanknoteRelatedLinks(banknote, banknoteIndex) : ''}
 

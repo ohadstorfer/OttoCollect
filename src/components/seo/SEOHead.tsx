@@ -57,7 +57,7 @@ const SEOHead: React.FC<SEOHeadProps> = ({
 
     const { country, denomination, year, extendedPickNumber, condition, price, currency } = banknoteData;
     
-    const banknoteTitle = `${denomination} ${country} ${year} | OttoCollect`;
+    const banknoteTitle = `${denomination} ${country} ${year}${extendedPickNumber ? ` (Pick ${extendedPickNumber})` : ''} | OttoCollect`;
     const banknoteDescription = `Authentic ${denomination} ${country} banknote from ${year}. Pick number: ${extendedPickNumber}. ${condition ? `${condition} condition.` : ''} ${price ? `Price: ${price} ${currency}.` : ''} Rare historical currency for serious collectors and numismatists.`;
 
     return {
