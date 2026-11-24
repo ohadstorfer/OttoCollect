@@ -73,8 +73,12 @@ const Marketplace = () => {
 
   // Remove unnecessary translation reloading - handled by i18next automatically
 
+  // Only the first load shows the spinner. The refresh on return (below) runs
+  // silently: swapping the grid for a spinner collapsed the page height and lost
+  // the scroll position the keep-alive restore had just put back.
+  const hasLoadedOnce = useRef(false);
   const loadMarketplaceItems = useCallback(async (showToast = false) => {
-    setLoading(true);
+    if (!hasLoadedOnce.current) setLoading(true);
     setError(null);
     try {
 
@@ -138,6 +142,7 @@ const Marketplace = () => {
         variant: "destructive"
       });
     } finally {
+      hasLoadedOnce.current = true;
       setLoading(false);
       setIsRefreshing(false);
     }

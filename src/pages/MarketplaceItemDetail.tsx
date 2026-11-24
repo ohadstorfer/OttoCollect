@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from "react";
-import { useParams, Link, useNavigate } from "react-router-dom";
-import { ArrowLeft, AlertCircle, User, ArrowRight } from "lucide-react";
+import { useParams, Link, useNavigate, useLocation } from "react-router-dom";
+import { ArrowLeft, AlertCircle, User, ArrowRight, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
@@ -56,6 +56,9 @@ const MarketplaceItemDetail = () => {
   // opened directly (shared link, search engine, new tab, static page) there is
   // no in-app history, so navigate(-1) would leave the site — fall back to the
   // marketplace instead.
+  // Opened from the homepage slider: Back returns there (kept alive, same
+  // carousel page), and a second button jumps to the full marketplace.
+  const cameFromHome = (useLocation().state as { from?: string } | null)?.from === 'home';
   const goBack = () => {
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0;
     if (idx > 0) navigate(-1);
@@ -306,10 +309,26 @@ const MarketplaceItemDetail = () => {
   return (
     <div className="container py-8">
       <div className="flex items-center gap-2 mb-1">
-        <Button variant="ghost" size="sm" onClick={goBack}>
-          {direction === 'rtl' ? <ArrowRight className="h-4 w-4 mr-2" /> : <ArrowLeft className="h-4 w-4 mr-2" />}
-          {tWithFallback('actions.back', 'Back')}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={goBack}
+          aria-label={tWithFallback('actions.back', 'Back')}
+          className="transition-transform duration-150 ease-out active:scale-[0.94]"
+        >
+          {direction === 'rtl' ? <ArrowRight className="h-5 w-5" /> : <ArrowLeft className="h-5 w-5" />}
         </Button>
+        {cameFromHome && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => navigate('/marketplace')}
+            className="gap-1.5 transition-transform duration-150 ease-out active:scale-[0.97]"
+          >
+            <Store className="h-4 w-4" />
+            {tWithFallback('actions.toMarketplace', 'To the Marketplace')}
+          </Button>
+        )}
       </div>
 
       {/* Status indicator */}

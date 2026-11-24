@@ -38,6 +38,7 @@ export const KEEP_ALIVE_PATTERNS: RegExp[] = [
   /^\/profile\/[^/]+$/, // Profile (overview + its country collection view)
 
   // Top-level list / feed pages: navigate into a detail and back without reload.
+  /^\/$/, // Index (home) — back from a marketplace item lands on the same carousel page
   /^\/catalog$/, // Catalog (country list)
   /^\/collection$/, // CountrySelection (My Collection)
   /^\/marketplace$/, // Marketplace

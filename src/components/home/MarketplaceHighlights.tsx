@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useCachedPage } from '@/context/CachedPageContext';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from "@/components/ui/button";
@@ -11,8 +12,11 @@ interface MarketplaceHighlightsProps {
   loading?: boolean;
 }
 
-/** Cards per page: 4 on desktop, 2 on tablets, 1 on phones (client 8.2 §6). */
-const perPageFor = (width: number) => (width >= 1024 ? 4 : width >= 768 ? 2 : 1);
+/**
+ * Cards per page: 4 on wide desktop, 3 on small laptops / iPad landscape
+ * (client 8.3 §2 — four were cramped there), 2 on tablets, 1 on phones.
+ */
+const perPageFor = (width: number) => (width >= 1280 ? 4 : width >= 1024 ? 3 : width >= 768 ? 2 : 1);
 
 function usePerPage() {
   const [perPage, setPerPage] = useState(() =>
@@ -37,6 +41,11 @@ const MarketplaceHighlights = ({ items, loading = false }: MarketplaceHighlights
   const trackRef = useRef<HTMLDivElement>(null);
   const perPage = usePerPage();
   const [page, setPage] = useState(0);
+  // The homepage is kept alive while a listing is open. Hiding it (display:none)
+  // drops the track's horizontal scroll, so remember it and put it back when the
+  // page is shown again — Back lands on the same card.
+  const { active } = useCachedPage();
+  const savedScrollLeft = useRef(0);
   const pageCount = Math.max(1, Math.ceil((items?.length ?? 0) / perPage));
 
   const isRtl = () => trackRef.current ? getComputedStyle(trackRef.current).direction === 'rtl' : false;
@@ -57,6 +66,7 @@ const MarketplaceHighlights = ({ items, loading = false }: MarketplaceHighlights
       cancelAnimationFrame(frame);
       frame = requestAnimationFrame(() => {
         if (!el.clientWidth) return;
+        savedScrollLeft.current = el.scrollLeft;
         setPage(Math.round(Math.abs(el.scrollLeft) / el.clientWidth));
       });
     };
@@ -65,9 +75,29 @@ const MarketplaceHighlights = ({ items, loading = false }: MarketplaceHighlights
     // The track only exists once loading is done and there are items.
   }, [loading, items?.length]);
 
+  useEffect(() => {
+    if (!active || !savedScrollLeft.current) return;
+    // `active` flips before the library un-hides the page, and a hidden track
+    // can't scroll — wait until it has a width again.
+    let frame = 0;
+    let tries = 0;
+    const restore = () => {
+      const el = trackRef.current;
+      if (!el) return;
+      if (!el.clientWidth && tries++ < 30) {
+        frame = requestAnimationFrame(restore);
+        return;
+      }
+      el.scrollTo({ left: savedScrollLeft.current, behavior: 'instant' as ScrollBehavior });
+    };
+    restore();
+    return () => cancelAnimationFrame(frame);
+  }, [active]);
+
   // A breakpoint change re-flows the pages; snap back to the start.
   useEffect(() => {
     setPage(0);
+    savedScrollLeft.current = 0;
     trackRef.current?.scrollTo({ left: 0 });
   }, [perPage]);
 
@@ -106,7 +136,7 @@ const MarketplaceHighlights = ({ items, loading = false }: MarketplaceHighlights
         {items.map((item) => (
           <div
             key={item.id}
-            className="shrink-0 basis-full md:basis-1/2 lg:basis-1/4 snap-start px-2 pb-2 flex"
+            className="shrink-0 basis-full md:basis-1/2 lg:basis-1/3 xl:basis-1/4 snap-start px-2 pb-2 flex"
           >
             <MarketplaceItem item={item} compact className="cursor-pointer w-full" />
           </div>

@@ -223,9 +223,14 @@ const MarketplaceItemDetailUnlisted = () => {
   return (
     <div className="container py-8">
       <div className="flex items-center gap-2 mb-1">
-        <Button variant="ghost" size="sm" onClick={goBack}>
-          <ArrowLeft className="h-4 w-4 mr-2" />
-          {tWithFallback('actions.back', 'Back')}
+        <Button
+          variant="ghost"
+          size="icon"
+          onClick={goBack}
+          aria-label={tWithFallback('actions.back', 'Back')}
+          className="transition-transform duration-150 ease-out active:scale-[0.94]"
+        >
+          <ArrowLeft className={`h-5 w-5 ${direction === 'rtl' ? 'rotate-180' : ''}`} />
         </Button>
       </div>
 

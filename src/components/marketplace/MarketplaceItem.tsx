@@ -148,7 +148,9 @@ const MarketplaceItem = ({ item, className, compact = false }: MarketplaceItemPr
       return;
     }
     
-    navigate(`/marketplace-item/${item.id}`);
+    // The compact card only lives in the homepage slider; the detail page uses
+    // this to offer a "To the marketplace" button next to Back.
+    navigate(`/marketplace-item/${item.id}`, compact ? { state: { from: 'home' } } : undefined);
 
   };
   
@@ -219,42 +221,29 @@ const MarketplaceItem = ({ item, className, compact = false }: MarketplaceItemPr
           )}
         </div>
         
-        <CardHeader className="pt-2.5 pb-0 px-4">
-          <div className={`flex justify-between items-start ${direction === "rtl" ? "text-right" : "text-left"}`}>
-            <div>
-
-            <div className="flex items-center gap-1">
-              <h3 className="text-xl font-serif font-semibold text-parchment-500">
-                <span> {getLocalizedField(banknote.denomination, 'face_value')} </span>
-                </h3>
-                {banknote.extendedPickNumber && (
-                    <span className="text-m font-bold text-black-400">
-                      ({banknote.newExtendedPickNumber || banknote.extendedPickNumber})
-                    </span>
-                  )}
-                  </div>
-
-                  <p className="text-base text-ottoman-800 dark:text-ottoman-200">
-                    {getLocalizedField(banknote.country, 'country')}
-                    {banknote.country && banknote.year && ', '}
-                    {banknote.year}
-                  </p>
-            </div>
-            <div className="self-start">
-              {collectionItem.condition && !collectionItem.grade && (
-                <Badge variant="secondary">
-                  {collectionItem.condition}
-                </Badge>
+        {/* Client 8.3 §2: denomination alone on the first line, catalog number
+            and grade small underneath — the old side-by-side badge squeezed the
+            title on narrow cards (iPad). */}
+        <CardHeader className={`pt-2.5 pb-0 px-4 ${direction === "rtl" ? "text-right" : "text-left"}`}>
+          <h3 className="text-xl font-serif font-bold leading-tight text-parchment-500">
+            <span>{getLocalizedField(banknote.denomination, 'face_value')}</span>
+          </h3>
+          {(banknote.extendedPickNumber || collectionItem.grade || collectionItem.condition) && (
+            <p className="text-xs leading-snug text-ottoman-800 dark:text-ottoman-200">
+              {banknote.extendedPickNumber && (
+                <span className="font-bold">({banknote.newExtendedPickNumber || banknote.extendedPickNumber})</span>
               )}
-              {collectionItem.grade && (
-                <Badge variant="secondary">
-                  {collectionItem.grade_by && `${collectionItem.grade_by} `}
-                  {collectionItem.grade}
-                 
-                </Badge>
-              )}
-            </div>
-          </div>
+              {banknote.extendedPickNumber && (collectionItem.grade || collectionItem.condition) && ' '}
+              {collectionItem.grade
+                ? [collectionItem.grade_by, collectionItem.grade].filter(Boolean).join(' ')
+                : collectionItem.condition}
+            </p>
+          )}
+          <p className="text-base text-ottoman-800 dark:text-ottoman-200">
+            {getLocalizedField(banknote.country, 'country')}
+            {banknote.country && banknote.year && ', '}
+            {banknote.year}
+          </p>
         </CardHeader>
         
         <CardContent className={`pt-0 pb-1 px-4 ${direction === "rtl" ? "text-right" : "text-left"}`}>

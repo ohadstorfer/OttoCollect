@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Archive, Search, Trash2 } from 'lucide-react';
+import { Archive, Eye, Search, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -9,10 +9,14 @@ import {
 } from '@/components/ui/alert-dialog';
 import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTranslation } from 'react-i18next';
 import { formatReferenceCode } from '@/lib/marketplaceListing';
+import { MarketplaceItemPreviewDialog } from './MarketplaceItemPreviewDialog';
 import { ChatDigestConsentStats, MarketplaceItemStats, statisticsService } from '@/services/statisticsService';
+
+const ALL_SELLERS = '__all__';
 
 export const MarketplaceStatsSection: React.FC = () => {
   const { t } = useTranslation(['admin']);
@@ -22,15 +26,59 @@ export const MarketplaceStatsSection: React.FC = () => {
   const [query, setQuery] = useState('');
   const [pending, setPending] = useState<{ action: 'remove' | 'archive'; item: MarketplaceItemStats } | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
+  // Client 8.3 §1: sort by reference (newest first, default) / visits / seller,
+  // and narrow the table to one seller.
+  const [sortBy, setSortBy] = useState<'reference' | 'visits' | 'seller'>('reference');
+  const [sellerFilter, setSellerFilter] = useState<string>(ALL_SELLERS);
   const { toast } = useToast();
+
+  const sellers = useMemo(
+    () => Array.from(new Set(items.map((i) => i.sellerUsername).filter((n): n is string => Boolean(n))))
+      .sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' })),
+    [items],
+  );
+
+  // Newest reference number on top (Dror): the code is prefix + YYYY MM + serial,
+  // so the digits alone order it chronologically; items without one go last.
+  const sortedItems = useMemo(() => {
+    const digits = (code: string | null) => code?.replace(/\D/g, '') ?? '';
+    const byReference = (a: MarketplaceItemStats, b: MarketplaceItemStats) => {
+      const da = digits(a.referenceCode);
+      const db = digits(b.referenceCode);
+      if (da !== db) {
+        if (!da) return 1;
+        if (!db) return -1;
+        return db.localeCompare(da, undefined, { numeric: true });
+      }
+      return (b.referenceCode ?? '').localeCompare(a.referenceCode ?? '');
+    };
+    return [...items].sort((a, b) => {
+      if (sortBy === 'visits' && a.totalViews !== b.totalViews) return b.totalViews - a.totalViews;
+      if (sortBy === 'seller') {
+        const sa = a.sellerUsername ?? '';
+        const sb = b.sellerUsername ?? '';
+        if (sa !== sb) {
+          if (!sa) return 1;
+          if (!sb) return -1;
+          const c = sa.localeCompare(sb, undefined, { sensitivity: 'base' });
+          if (c !== 0) return c;
+        }
+      }
+      return byReference(a, b);
+    });
+  }, [items, sortBy]);
 
   // Client 8.2 §1: search by item name or reference number (also matches the
   // seller, which is handy). Reference matching ignores the display spacing.
   const filteredItems = useMemo(() => {
+    const bySeller = sellerFilter === ALL_SELLERS
+      ? sortedItems
+      : sortedItems.filter((item) => item.sellerUsername === sellerFilter);
     const q = query.trim().toLowerCase();
-    if (!q) return items;
+    if (!q) return bySeller;
     const qCompact = q.replace(/\s+/g, '');
-    return items.filter((item) => {
+    return bySeller.filter((item) => {
       const ref = (item.referenceCode ?? '').toLowerCase();
       return (
         (item.itemName ?? '').toLowerCase().includes(q) ||
@@ -39,7 +87,7 @@ export const MarketplaceStatsSection: React.FC = () => {
         (formatReferenceCode(item.referenceCode) ?? '').toLowerCase().includes(q)
       );
     });
-  }, [items, query]);
+  }, [sortedItems, query, sellerFilter]);
 
   // Client 8.2 §2: super-admin delete (back to the seller's collection) / archive.
   const runPending = async () => {
@@ -98,14 +146,37 @@ export const MarketplaceStatsSection: React.FC = () => {
           <CardTitle><span>{t('statistics.marketplaceStats.itemsTitle')}</span></CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="relative max-w-sm">
-            <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t('statistics.marketplaceStats.search')}
-              className="ps-9"
-            />
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <div className="relative w-full sm:max-w-sm">
+              <Search className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={t('statistics.marketplaceStats.search')}
+                className="ps-9"
+              />
+            </div>
+            <Select value={sellerFilter} onValueChange={setSellerFilter}>
+              <SelectTrigger className="w-full sm:w-48" aria-label={t('statistics.marketplaceStats.filterSeller')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_SELLERS}>{t('statistics.marketplaceStats.allSellers')}</SelectItem>
+                {sellers.map((name) => (
+                  <SelectItem key={name} value={name}>{name}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <Select value={sortBy} onValueChange={(v) => setSortBy(v as typeof sortBy)}>
+              <SelectTrigger className="w-full sm:w-52" aria-label={t('statistics.marketplaceStats.sortBy')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="reference">{t('statistics.marketplaceStats.sortReference')}</SelectItem>
+                <SelectItem value="visits">{t('statistics.marketplaceStats.sortVisits')}</SelectItem>
+                <SelectItem value="seller">{t('statistics.marketplaceStats.sortSeller')}</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
           <div className="overflow-x-auto">
           <Table>
@@ -145,6 +216,15 @@ export const MarketplaceStatsSection: React.FC = () => {
                       <Button
                         size="sm"
                         variant="outline"
+                        onClick={() => setPreviewId(item.marketplaceItemId)}
+                        className="h-8 gap-1 transition-transform duration-150 active:scale-[0.97]"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">{t('statistics.marketplaceStats.view')}</span>
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
                         disabled={item.isArchived || busyId === item.marketplaceItemId}
                         onClick={() => setPending({ action: 'archive', item })}
                         className="h-8 gap-1 transition-transform duration-150 active:scale-[0.97]"
@@ -178,6 +258,11 @@ export const MarketplaceStatsSection: React.FC = () => {
           </div>
         </CardContent>
       </Card>
+
+      <MarketplaceItemPreviewDialog
+        itemId={previewId}
+        onOpenChange={(open) => { if (!open) setPreviewId(null); }}
+      />
 
       <AlertDialog open={pending !== null} onOpenChange={(open) => { if (!open) setPending(null); }}>
         <AlertDialogContent>

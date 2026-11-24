@@ -2,6 +2,10 @@ export const ARCHIVE_GRACE_MS = 7 * 24 * 60 * 60 * 1000;
 // Spec §10: any Buy-now listing archives half a year after publishing, sold or not.
 export const UNSOLD_ARCHIVE_MS = 182 * 24 * 60 * 60 * 1000;
 // Spec §11: auctions further than two weeks out are folded behind a toggle.
+// Client remark 8.3 §3: an auction stays live (status Auction, upcoming spot on
+// the marketplace and homepage) for six hours after it starts. Only then does it
+// count as ended, which is also when the owner can enter the realized price.
+export const AUCTION_LIVE_WINDOW_MS = 6 * 60 * 60 * 1000;
 export const UPCOMING_AUCTION_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
 export const CURRENCIES = ['USD', 'EUR'] as const;
@@ -72,11 +76,17 @@ export function splitAuctionDateTime(auctionAt: string, tz: string | null): { da
   };
 }
 
+function getAuctionStartTime(item: ListingLike): number | null {
+  if (item.listing_type !== 'auction' || !item.auction_at) return null;
+  const ts = new Date(item.auction_at).getTime();
+  return Number.isNaN(ts) ? null : ts;
+}
+
+/** When the listing stops being live: auction start + 6h, or the sale's sold time. */
 export function getListingEndTime(item: ListingLike): number | null {
   if (item.listing_type === 'auction') {
-    if (!item.auction_at) return null;
-    const ts = new Date(item.auction_at).getTime();
-    return Number.isNaN(ts) ? null : ts;
+    const start = getAuctionStartTime(item);
+    return start === null ? null : start + AUCTION_LIVE_WINDOW_MS;
   }
   if (item.is_sold && item.sold_at) {
     const ts = new Date(item.sold_at).getTime();
@@ -93,7 +103,8 @@ export function isListingEnded(item: ListingLike, now: number = Date.now()): boo
 export function isListingArchived(item: ListingLike, now: number = Date.now()): boolean {
   // Explicit archive (owner action or nightly sweep) always wins.
   if (item.archived_at) return true;
-  const end = getListingEndTime(item);
+  // The 7-day grace counts from the auction's start, matching the nightly sweep.
+  const end = item.listing_type === 'auction' ? getAuctionStartTime(item) : getListingEndTime(item);
   if (end !== null && now - end > ARCHIVE_GRACE_MS) return true;
   // Buy-now listings expire half a year after publishing even if never sold.
   if (item.listing_type !== 'auction' && item.published_at) {
@@ -203,8 +214,9 @@ export function sortNewestFirst<T extends SectionableListing>(items: T[]): T[] {
   );
 }
 
+/** Not yet started, or started less than six hours ago (still live). */
 const isUpcomingAuction = (i: SectionableListing, now: number): boolean =>
-  i.listing_type === 'auction' && Boolean(i.auction_at) && new Date(i.auction_at!).getTime() >= now;
+  i.listing_type === 'auction' && Boolean(i.auction_at) && !isListingEnded(i, now);
 
 /** Nearest auction date first; the same date runs in reference-code (upload) order. */
 function sortByAuctionDate<T extends SectionableListing>(auctions: T[]): T[] {

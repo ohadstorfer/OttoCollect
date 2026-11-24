@@ -107,6 +107,15 @@ describe('archive rules', () => {
     expect(isListingArchived(item, now)).toBe(false);
     expect(isListingEnded(item, now)).toBe(true);
   });
+  it('auction that started under 6 hours ago is still live, not ended', () => {
+    const item = { listing_type: 'auction' as const, auction_at: new Date(now - 5 * 60 * 60 * 1000).toISOString() };
+    expect(isListingEnded(item, now)).toBe(false);
+    expect(isListingArchived(item, now)).toBe(false);
+  });
+  it('auction ends exactly 6 hours after it starts', () => {
+    const item = { listing_type: 'auction' as const, auction_at: new Date(now - 6 * 60 * 60 * 1000).toISOString() };
+    expect(isListingEnded(item, now)).toBe(true);
+  });
   it('future auction is neither', () => {
     const item = { listing_type: 'auction' as const, auction_at: new Date(now + 2 * DAY).toISOString() };
     expect(isListingArchived(item, now)).toBe(false);
@@ -319,6 +328,13 @@ describe('auction-date ordering', () => {
   it('runs upcoming auctions by date, reference order within a date, then buy-now, then past auctions', () => {
     const items = [buyNow('b'), auction('3', 5), auction('2', 1, 'A202611000002'), auction('1', 1, 'A202611000001'), auction('p', -1)];
     expect(ids(sortUpcomingFirst(items, now))).toEqual(['1', '2', '3', 'b', 'p']);
+  });
+
+  it('keeps an auction that started under 6 hours ago in the upcoming spot', () => {
+    const live = { ...auction('live', 0), auction_at: new Date(now - 2 * 60 * 60 * 1000).toISOString() };
+    const items = [buyNow('b'), auction('1', 1), live];
+    expect(ids(sortUpcomingFirst(items, now))).toEqual(['live', '1', 'b']);
+    expect(ids(selectHomepageListings(items, now))).toContain('live');
   });
 
   it('picks three active auctions and one buy-now for the homepage', () => {
