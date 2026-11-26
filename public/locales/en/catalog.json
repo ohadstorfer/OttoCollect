@@ -163,5 +163,26 @@
   "banknoteAddedToCollection": "Banknote added to your collection",
   "youAlreadyOwnThisBanknote": "You already own this banknote",
   "rarity": "Rarity",
-  "removeFromWishlist": "Remove from Wishlist"
+  "removeFromWishlist": "Remove from Wishlist",
+  "family": {
+    "title": "Pick {{pick}} family",
+    "varieties_one": "{{count}} variety",
+    "varieties_other": "{{count}} varieties",
+    "intro": "These banknotes are all catalogued as {{country}} Pick {{pick}}. They share the same design and differ in the details compared below.",
+    "compare": "Compare the varieties",
+    "pick": "Pick",
+    "noImage": "No image yet",
+    "notFound": "This Pick family was not found in the catalog.",
+    "backToCatalog": "Back to the {{country}} catalog",
+    "seeFamily": "See all {{count}} varieties of Pick {{pick}}",
+    "year": "Year",
+    "frontSignatures": "Front signatures",
+    "backSignatures": "Back signatures",
+    "seal": "Seal",
+    "printer": "Printer",
+    "islamicDate": "Islamic date",
+    "serial": "Serial series",
+    "turkCatalog": "Turk catalog",
+    "securityElement": "Security element"
+  }
 }

@@ -551,6 +551,53 @@ app.get('/catalog/:country', (req, res) => {
   });
 });
 
+// A Pick family page (/catalog/:country/pick/:pick) is indexable when the
+// country is visible and it has 2+ approved varieties — the same rule the
+// static-page generator and the sitemap use.
+async function familyIsIndexable(country, pick) {
+  try {
+    if (!(await countryIsVisible(country))) return false;
+    const url = `${SUPABASE_REST_URL}/detailed_banknotes?country=eq.${encodeURIComponent(country)}&pick_number=eq.${encodeURIComponent(pick)}&is_approved=eq.true&select=id&limit=2`;
+    const r = await fetch(url, {
+      headers: { apikey: SUPABASE_PUBLIC_KEY, Authorization: `Bearer ${SUPABASE_PUBLIC_KEY}` },
+    });
+    if (!r.ok) {
+      console.error(`familyIsIndexable HTTP ${r.status}`);
+      return false;
+    }
+    const rows = await r.json();
+    return Array.isArray(rows) && rows.length >= 2;
+  } catch (e) {
+    console.error('familyIsIndexable error:', e);
+    return false;
+  }
+}
+
+// Pick family pages. Crawlers get the pre-rendered HTML (or a 404 when the
+// family isn't indexable); humans always get the React app.
+app.get('/catalog/:country/pick/:pick', async (req, res) => {
+  const isCrawler = CRAWLER_REGEX.test(req.get('User-Agent') || '');
+  if (!isCrawler) {
+    return res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+  }
+  const country = decodeURIComponent(req.params.country);
+  const pick = decodeURIComponent(req.params.pick);
+  const file = `catalog-family-${encodeURIComponent(country)}-${encodeURIComponent(pick)}.html`;
+  const [download, indexable] = await Promise.all([
+    supabase.storage.from('static-pages').download(file).catch((e) => ({ data: null, error: e })),
+    familyIsIndexable(country, pick),
+  ]);
+  if (!indexable) {
+    return send404Html(res, `Pick ${pick} is not in the ${country} catalog.`);
+  }
+  if (!download.error && download.data) {
+    res.set('Content-Type', 'text/html');
+    return res.send(await download.data.text());
+  }
+  // Indexable but not generated yet → the React app renders the real page.
+  return res.sendFile(path.join(__dirname, 'dist', 'index.html'));
+});
+
 // Handle contact page - serve static HTML for crawlers
 app.get('/contact', async (req, res) => {
   const userAgent = req.get('User-Agent') || '';

@@ -163,5 +163,26 @@
   "banknoteAddedToCollection": "Banknot koleksiyonunuza eklendi",
   "youAlreadyOwnThisBanknote": "Bu banknotu zaten sahipsiniz",
   "rarity": "Nadirlik",
-  "removeFromWishlist": "İstek Listesinden Kaldır"
-} 
+  "removeFromWishlist": "İstek Listesinden Kaldır",
+  "family": {
+    "title": "Pick {{pick}} ailesi",
+    "varieties_one": "{{count}} varyete",
+    "varieties_other": "{{count}} varyete",
+    "intro": "Bu banknotların hepsi {{country}} Pick {{pick}} olarak kataloglanmıştır. Aynı tasarımı paylaşırlar ve aşağıda karşılaştırılan ayrıntılarda farklılık gösterirler.",
+    "compare": "Varyeteleri karşılaştırın",
+    "pick": "Pick",
+    "noImage": "Henüz görsel yok",
+    "notFound": "Bu Pick ailesi katalogda bulunamadı.",
+    "backToCatalog": "{{country}} kataloğuna dön",
+    "seeFamily": "Pick {{pick}} için {{count}} varyetenin tümünü görün",
+    "year": "Yıl",
+    "frontSignatures": "Ön imzalar",
+    "backSignatures": "Arka imzalar",
+    "seal": "Mühür",
+    "printer": "Matbaa",
+    "islamicDate": "Hicri tarih",
+    "serial": "Seri",
+    "turkCatalog": "Türk kataloğu",
+    "securityElement": "Güvenlik öğesi"
+  }
+}

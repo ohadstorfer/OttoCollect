@@ -12,6 +12,7 @@ import Auth from "@/pages/Auth";
 import Catalog from "@/pages/Catalog";
 import CountryDetail from "@/pages/CountryDetail";
 import BanknoteCatalogDetail from "@/pages/BanknoteCatalogDetail";
+import CatalogFamily from "@/pages/CatalogFamily";
 import Profile from "@/pages/Profile";
 import Collection from "@/pages/Collection";
 import CollectionItem from "@/pages/CollectionItem";
@@ -75,6 +76,7 @@ const appRoutes: RouteObject[] = [
   { path: "/auth", element: <Auth /> },
   { path: "/catalog", element: <Catalog /> },
   { path: "/catalog/:country", element: <CountryDetail /> },
+  { path: "/catalog/:country/pick/:pick", element: <CatalogFamily /> },
   { path: "/banknote-details/:id", element: <BanknoteCatalogDetail /> },
   { path: "/catalog-banknote/:id", element: <BanknoteCatalogDetail /> },
   { path: "/profile/:username", element: <Profile /> },

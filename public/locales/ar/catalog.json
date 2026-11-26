@@ -163,5 +163,26 @@
   "banknoteAddedToCollection": "تمت إضافة الورقة النقدية إلى مجموعتك",
   "youAlreadyOwnThisBanknote": "لديك بالفعل هذه الورقة النقدية",
   "rarity": "الندرة",
-  "removeFromWishlist": "إزالة من قائمة الأماني"
-} 
+  "removeFromWishlist": "إزالة من قائمة الأماني",
+  "family": {
+    "title": "عائلة Pick {{pick}}",
+    "varieties_one": "{{count}} نوع",
+    "varieties_other": "{{count}} أنواع",
+    "intro": "جميع هذه الأوراق النقدية مفهرسة باسم {{country}} Pick {{pick}}. تشترك في التصميم نفسه وتختلف في التفاصيل المقارنة أدناه.",
+    "compare": "قارن الأنواع",
+    "pick": "Pick",
+    "noImage": "لا توجد صورة بعد",
+    "notFound": "لم يتم العثور على عائلة Pick هذه في الكتالوج.",
+    "backToCatalog": "العودة إلى كتالوج {{country}}",
+    "seeFamily": "عرض جميع أنواع Pick {{pick}} البالغ عددها {{count}}",
+    "year": "السنة",
+    "frontSignatures": "التواقيع الأمامية",
+    "backSignatures": "التواقيع الخلفية",
+    "seal": "الختم",
+    "printer": "المطبعة",
+    "islamicDate": "التاريخ الهجري",
+    "serial": "السلسلة",
+    "turkCatalog": "الكتالوج التركي",
+    "securityElement": "عنصر الأمان"
+  }
+}

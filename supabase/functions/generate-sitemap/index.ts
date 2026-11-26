@@ -264,7 +264,7 @@ Deno.serve(async (req) => {
     // intentionally removed); banknotes in hidden countries are excluded.
     const { data: banknotes } = await supabase
       .from('detailed_banknotes')
-      .select('id, updated_at, country')
+      .select('id, updated_at, country, pick_number')
       .eq('is_approved', true)
       .order('extended_pick_number');
 
@@ -280,6 +280,35 @@ Deno.serve(async (req) => {
         sitemap += `  <url>
     <loc>${baseUrl}/catalog-banknote/${banknote.id}</loc>
     <lastmod>${lastmod}</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.7</priority>
+  </url>
+`;
+      });
+    }
+
+    // Pick family pages (/catalog/:country/pick/:pick): one per base Pick number
+    // with 2+ approved varieties in a visible country. Same rule as the static
+    // page generator and server.js. lastmod = newest variety's updated_at.
+    const families = new Map<string, { country: string; pick: string; count: number; lastmod: string }>();
+    for (const b of indexableBanknotes as any[]) {
+      const pick = String(b.pick_number ?? '').trim();
+      if (!pick) continue;
+      const key = `${b.country}::${pick}`;
+      const day = b.updated_at ? new Date(b.updated_at).toISOString().split('T')[0] : currentDate;
+      const f = families.get(key) || { country: b.country, pick, count: 0, lastmod: day };
+      f.count++;
+      if (day > f.lastmod) f.lastmod = day;
+      families.set(key, f);
+    }
+    const multiFamilies = [...families.values()].filter(f => f.count > 1);
+    console.log(`Sitemap: ${multiFamilies.length} Pick family pages included`);
+    if (multiFamilies.length) {
+      sitemap += '\n  <!-- Pick family pages -->\n';
+      multiFamilies.forEach(f => {
+        sitemap += `  <url>
+    <loc>${baseUrl}/catalog/${encodeURIComponent(f.country)}/pick/${encodeURIComponent(f.pick)}</loc>
+    <lastmod>${f.lastmod}</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
   </url>
