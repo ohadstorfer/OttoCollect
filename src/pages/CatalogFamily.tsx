@@ -88,7 +88,12 @@ const CatalogFamily: React.FC = () => {
         .eq("name", country)
         .maybeSingle();
       if (error) throw error;
-      return data;
+      // The generated Supabase types predate these columns.
+      return data as unknown as {
+        turk_catalog_label: string | null;
+        turk_catalog_label_ar: string | null;
+        turk_catalog_label_tr: string | null;
+      } | null;
     },
     enabled: Boolean(country),
     staleTime: 10 * 60 * 1000,
