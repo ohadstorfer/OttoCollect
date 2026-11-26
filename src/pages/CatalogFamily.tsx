@@ -74,7 +74,36 @@ const CatalogFamily: React.FC = () => {
   const country = decodeURIComponent(rawCountry);
   const pick = decodeURIComponent(rawPick);
   const { t } = useTranslation(["catalog"]);
-  const { direction } = useLanguage();
+  const { direction, currentLanguage } = useLanguage();
+
+  // Column names follow the banknote page: the catalog-number column uses the
+  // per-country label set in the admin dashboard (e.g. Jordan → "Greysheet"),
+  // and security_element shows as "Additional Information".
+  const { data: countryLabels } = useQuery({
+    queryKey: ["countryCatalogLabel", country],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("countries")
+        .select("turk_catalog_label, turk_catalog_label_ar, turk_catalog_label_tr")
+        .eq("name", country)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    enabled: Boolean(country),
+    staleTime: 10 * 60 * 1000,
+  });
+  const columnLabel = (f: (typeof COMPARE_FIELDS)[number]) => {
+    if (f.key === "turk_catalog_number") {
+      const custom =
+        (currentLanguage === "ar" && countryLabels?.turk_catalog_label_ar) ||
+        (currentLanguage === "tr" && countryLabels?.turk_catalog_label_tr) ||
+        countryLabels?.turk_catalog_label;
+      return custom || t("details.turkCatalogNumber");
+    }
+    if (f.key === "security_element") return t("details.securityElement");
+    return t(`family.${f.label}`);
+  };
 
   const { data: family = [], isLoading } = useQuery({
     queryKey: ["catalogFamily", country, pick],
@@ -183,7 +212,7 @@ const CatalogFamily: React.FC = () => {
                         <th className="py-2 pe-4 text-start font-medium">{t("family.pick")}</th>
                         {fields.map((f) => (
                           <th key={f.key} className="py-2 pe-4 text-start font-medium">
-                            {t(`family.${f.label}`)}
+                            {columnLabel(f)}
                           </th>
                         ))}
                       </tr>

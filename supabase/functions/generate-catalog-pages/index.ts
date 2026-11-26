@@ -173,8 +173,12 @@ serve(async (req)=>{
     // filter was intentionally removed, but hidden countries stay out of the index
     // (aligned with the sitemap + server.js gate). Fetch the visible-country set
     // once up front for the filter.
-    const { data: visibleCountriesData } = await supabase.from('countries').select('name').eq('is_visible', true);
+    const { data: visibleCountriesData } = await supabase.from('countries').select('name, turk_catalog_label').eq('is_visible', true);
     const visibleCountrySet = new Set((visibleCountriesData || []).map((c: any) => c.name));
+    CATALOG_NUMBER_LABELS.clear();
+    for (const c of visibleCountriesData || []) {
+      if (c.turk_catalog_label) CATALOG_NUMBER_LABELS.set(c.name, c.turk_catalog_label);
+    }
     const allBanknotes: any[] = (rawBanknotes || []).filter((b: any) => b.is_approved && visibleCountrySet.has(b.country));
     const droppedCount = (rawBanknotes?.length || 0) - allBanknotes.length;
     console.log(`Banknotes: ${rawBanknotes?.length || 0} fetched, ${allBanknotes.length} approved+visible/indexable, ${droppedCount} dropped (unapproved or hidden country)`);
@@ -1144,6 +1148,8 @@ const VARIETY_FIELDS: { key: string; label: string; short: ((v: string) => strin
 ];
 
 function labelInProse(label: string): string {
+  // Keep custom labels that are proper names (e.g. "Greysheet") capitalised.
+  if (!VARIETY_FIELDS.some(f => f.label === label) && label !== 'Additional information') return label;
   return label.toLowerCase().replace('islamic', 'Islamic').replace('turkish', 'Turkish');
 }
 
@@ -1153,9 +1159,24 @@ function banknotePickRef(b: any): string {
 
 type VarietyDiff = { key: string; label: string; value: string; short: string };
 
+// Per-country name of the catalog-number column, set in the admin dashboard
+// (countries.turk_catalog_label, e.g. Jordan → "Greysheet"). Filled per run.
+const CATALOG_NUMBER_LABELS = new Map<string, string>();
+
+// Column labels match the banknote page: the catalog number uses the country's
+// own label, and security_element is shown as "Additional information".
+function fieldLabel(f: typeof VARIETY_FIELDS[number], country: string | undefined): string {
+  if (f.key === 'turk_catalog_number') return (country && CATALOG_NUMBER_LABELS.get(country)) || f.label;
+  if (f.key === 'security_element') return 'Additional information';
+  return f.label;
+}
+
 // Fields whose values are not all equal within a group (comparison columns).
 function varyingFields(group: any[]) {
-  return VARIETY_FIELDS.filter(f => new Set(group.map((b: any) => varietyValue(b[f.key]))).size > 1);
+  const country = group[0]?.country;
+  return VARIETY_FIELDS
+    .filter(f => new Set(group.map((b: any) => varietyValue(b[f.key]))).size > 1)
+    .map(f => ({ ...f, label: fieldLabel(f, country) }));
 }
 
 // Smallest set (max 2) of fields that best singles `banknote` out of `group`,

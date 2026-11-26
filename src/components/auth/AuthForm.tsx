@@ -18,6 +18,13 @@ import { EmailConfirmationDialog } from "./EmailConfirmationDialog";
 import { getAuthRedirectUrl, logRedirectInfo, getDeploymentEnvironment } from '@/utils/authRedirect';
 import { safeNavigate, safeNavigateBack, getSafeFallbackPath, chromeSafeAuthRedirect } from '@/utils/safeNavigation';
 
+// Turkish keyboards produce "İ" (dotted capital I) and "ı" (dotless i), which
+// browsers reject in email addresses. Emails are case-insensitive, so map them
+// to a plain "i" and lowercase. Note "İ".toLowerCase() gives "i̇" (with a
+// combining dot), so it must be replaced explicitly.
+const normalizeEmail = (value: string) =>
+  value.replace(/[İı]/g, 'i').toLowerCase();
+
 interface AuthFormProps {
   mode?: 'login' | 'register' | 'reset';
 }
@@ -408,7 +415,7 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode: initialMode = 'login' }) => {
                     className="ottoman-input"
                     value={loginEmail}
                     onChange={(e) => {
-                      setLoginEmail(e.target.value);
+                      setLoginEmail(normalizeEmail(e.target.value));
                       // Clear errors when user starts typing
                       if (loginError) setLoginError(null);
                       if (blockedError) setBlockedError(null);
@@ -575,8 +582,9 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode: initialMode = 'login' }) => {
                     }`}
                     value={registerEmail}
                     onChange={(e) => {
-                      setRegisterEmail(e.target.value);
-                      setEmailsMatch(e.target.value === registerConfirmEmail);
+                      const value = normalizeEmail(e.target.value);
+                      setRegisterEmail(value);
+                      setEmailsMatch(value === registerConfirmEmail);
                       // Clear errors when user starts typing
                       if (registerError) setRegisterError(null);
                       if (blockedError) setBlockedError(null);
@@ -603,8 +611,9 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode: initialMode = 'login' }) => {
                     }`}
                     value={registerConfirmEmail}
                     onChange={(e) => {
-                      setRegisterConfirmEmail(e.target.value);
-                      setEmailsMatch(registerEmail === e.target.value);
+                      const value = normalizeEmail(e.target.value);
+                      setRegisterConfirmEmail(value);
+                      setEmailsMatch(registerEmail === value);
                       // Clear errors when user starts typing
                       if (registerError) setRegisterError(null);
                       if (blockedError) setBlockedError(null);
@@ -793,7 +802,7 @@ const AuthForm: React.FC<AuthFormProps> = ({ mode: initialMode = 'login' }) => {
                 required
                 autoFocus
                 value={resetEmail}
-                onChange={(e) => setResetEmail(e.target.value)}
+                onChange={(e) => setResetEmail(normalizeEmail(e.target.value))}
               />
             </div>
             <DialogFooter>
