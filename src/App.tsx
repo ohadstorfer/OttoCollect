@@ -108,6 +108,7 @@ const appRoutes: RouteObject[] = [
   { path: "/blog", element: <Blog /> },
   { path: "/blog-post/:id", element: <BlogPost /> },
   { path: "/create-blog-post", element: <CreateBlogPost /> },
+  { path: "/edit-blog-post/:id", element: <CreateBlogPost /> },
   { path: "/contact", element: <ContactUs /> },
   { path: "/privacy", element: <PrivacyPolicy /> },
   { path: "/privacy-policy", element: <PrivacyPolicy /> },

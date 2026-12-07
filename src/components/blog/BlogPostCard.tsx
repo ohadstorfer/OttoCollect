@@ -8,6 +8,7 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { getInitials } from '@/lib/utils';
 import { useDateLocale, DATE_FORMATS } from '@/lib/dateUtils';
 import { BlogTranslationButton } from '@/components/blog/BlogTranslationButton';
+import { CoverImage } from '@/components/blog/CoverImage';
 import { useLanguage } from '@/context/LanguageContext';
 import { buildExcerpt, htmlToPlainText, getFirstImageSrc } from '@/lib/htmlContent';
 
@@ -56,13 +57,12 @@ const BlogPostCard = ({ post }: BlogPostCardProps) => {
     >
       {/* Main Image */}
       {thumbnailUrl && (
-        <div className="relative aspect-video w-full overflow-hidden">
-          <img
-            src={thumbnailUrl}
-            alt={displayTitle}
-            className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-          />
-        </div>
+        <CoverImage
+          src={thumbnailUrl}
+          alt={displayTitle}
+          className="aspect-video w-full"
+          imgClassName="transition-[opacity,transform] duration-300 group-hover:scale-105"
+        />
       )}
 
       <CardHeader className="p-4 pb-2">

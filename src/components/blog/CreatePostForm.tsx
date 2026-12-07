@@ -18,19 +18,28 @@ import {
   updateBlogPost,
   deleteBlogPost,
   fetchMyBlogDrafts,
+  fetchBlogPostById,
   checkUserDailyBlogLimit,
   uploadBlogImage,
 } from '@/services/blogService';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, ArrowRight, FileText, Loader2, Plus, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowRight, FileText, ImageIcon, Loader2, Plus, Trash2 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useLanguage } from '@/context/LanguageContext';
 import { blogTranslationService } from '@/services/blogTranslationService';
-import { buildExcerpt, isContentEmpty, getFirstImageSrc } from '@/lib/htmlContent';
+import { buildExcerpt, isContentEmpty, getFirstImageSrc, getAllImageSrcs } from '@/lib/htmlContent';
+import { BlogCoverDialog } from '@/components/blog/BlogCoverDialog';
+import { CoverImage } from '@/components/blog/CoverImage';
+import { Skeleton } from '@/components/ui/skeleton';
 import type { BlogPost } from '@/types';
 
-export function CreatePostForm() {
+interface CreatePostFormProps {
+  /** When set, the form edits this existing (usually published) post. */
+  editPostId?: string;
+}
+
+export function CreatePostForm({ editPostId }: CreatePostFormProps = {}) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { toast } = useToast();
@@ -52,12 +61,33 @@ export function CreatePostForm() {
   const [editingDraftId, setEditingDraftId] = useState<string | null>(null);
   // Snapshot of the loaded draft so we can detect if the user actually edited
   // anything (no false-positive unsaved-changes guard when just opening).
-  const [draftBaseline, setDraftBaseline] = useState<{ title: string; content: string } | null>(null);
+  const [draftBaseline, setDraftBaseline] = useState<{ title: string; content: string; cover: string | null } | null>(null);
+  // Custom cover chosen in the cover dialog. null = automatic (first image).
+  const [coverUrl, setCoverUrl] = useState<string | null>(null);
+  const [showCoverDialog, setShowCoverDialog] = useState(false);
+  const contentImages = useMemo(() => getAllImageSrcs(content), [content]);
+  const effectiveCover = coverUrl || contentImages[0] || null;
+  // Local object URL of the crop just made, shown instead of the freshly
+  // uploaded file so the preview is instant (no wait on the storage CDN).
+  const [localCoverPreview, setLocalCoverPreview] = useState<{ url: string; preview: string } | null>(null);
+  const coverPreviewSrc = localCoverPreview && localCoverPreview.url === effectiveCover
+    ? localCoverPreview.preview
+    : effectiveCover;
+  useEffect(() => () => {
+    if (localCoverPreview) URL.revokeObjectURL(localCoverPreview.preview);
+  }, [localCoverPreview]);
   const [myDrafts, setMyDrafts] = useState<BlogPost[]>([]);
   const [isLoadingDrafts, setIsLoadingDrafts] = useState(false);
+  // Editing an already published post: saving keeps it published and the
+  // exit dialog offers "Save changes" instead of "Save draft".
+  const [isEditingPublished, setIsEditingPublished] = useState(false);
+  const [isLoadingPost, setIsLoadingPost] = useState(!!editPostId);
+  const isEditMode = !!editPostId;
+  const exitPath = editPostId ? `/blog-post/${editPostId}` : '/blog';
 
   // Check if user is in limited ranks
-  const isLimitedRank = user ? ['Newbie Collector', 'Beginner Collector', 'Mid Collector'].includes(user.rank || '') : false;
+  // Editing an existing post isn't a new activity, so the daily quota doesn't apply.
+  const isLimitedRank = !isEditMode && user ? ['Newbie Collector', 'Beginner Collector', 'Mid Collector'].includes(user.rank || '') : false;
 
   // Memoize the fallback function to prevent infinite re-renders
   const tWithFallback = useMemo(() => {
@@ -96,8 +126,8 @@ export function CreatePostForm() {
   }, [user]);
 
   useEffect(() => {
-    loadDrafts();
-  }, [loadDrafts]);
+    if (!isEditMode) loadDrafts();
+  }, [loadDrafts, isEditMode]);
 
   // "Unsaved work" semantics:
   //  - Brand new post: any title/content typed counts.
@@ -106,10 +136,10 @@ export function CreatePostForm() {
   //    the exit guard.
   const hasUnsavedWork = useMemo(() => {
     if (editingDraftId && draftBaseline) {
-      return title !== draftBaseline.title || content !== draftBaseline.content;
+      return title !== draftBaseline.title || content !== draftBaseline.content || coverUrl !== draftBaseline.cover;
     }
     return title.trim().length > 0 || !isContentEmpty(content);
-  }, [editingDraftId, draftBaseline, title, content]);
+  }, [editingDraftId, draftBaseline, title, content, coverUrl]);
 
   const canSubmit = !!user && title.trim().length > 0 && !isContentEmpty(content);
 
@@ -141,10 +171,42 @@ export function CreatePostForm() {
   const loadDraftIntoForm = (draft: BlogPost) => {
     setTitle(draft.title || '');
     setContent(draft.content || '');
-    setDraftBaseline({ title: draft.title || '', content: draft.content || '' });
+    // A main image that is just the first content image means "automatic";
+    // anything else is a cover the author chose and framed.
+    const draftCover = draft.main_image_url && draft.main_image_url !== getFirstImageSrc(draft.content)
+      ? draft.main_image_url
+      : null;
+    setCoverUrl(draftCover);
+    setDraftBaseline({ title: draft.title || '', content: draft.content || '', cover: draftCover });
     setEditingDraftId(draft.id);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  // Edit mode: load the post once and check that this user may edit it.
+  useEffect(() => {
+    if (!editPostId || !user) return;
+    let cancelled = false;
+    (async () => {
+      setIsLoadingPost(true);
+      const post = await fetchBlogPostById(editPostId);
+      if (cancelled) return;
+      const canEdit = !!post && (post.author_id === user.id || user.role === 'Super Admin');
+      if (!post || !canEdit) {
+        toast({
+          variant: 'destructive',
+          title: tWithFallback('notifications.error', 'Error'),
+          description: tWithFallback('notifications.cannotEditPost', 'You cannot edit this post.'),
+        });
+        navigate(post ? `/blog-post/${editPostId}` : '/blog', { replace: true });
+        return;
+      }
+      loadDraftIntoForm(post);
+      setIsEditingPublished(!post.is_draft);
+      setIsLoadingPost(false);
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editPostId, user?.id]);
 
   const handleDeleteDraft = async (draftId: string) => {
     const confirmed = window.confirm(
@@ -159,6 +221,7 @@ export function CreatePostForm() {
         setDraftBaseline(null);
         setTitle('');
         setContent('');
+        setCoverUrl(null);
       }
       toast({
         title: tWithFallback('notifications.draftDeleted', 'Draft deleted'),
@@ -195,11 +258,11 @@ export function CreatePostForm() {
     setIsSubmitting(true);
     try {
       const excerpt = buildExcerpt(content, 150);
-      const mainImage = getFirstImageSrc(content) || '';
+      const mainImage = coverUrl || getFirstImageSrc(content) || '';
 
       let saved: BlogPost | null;
       if (editingDraftId) {
-        saved = await updateBlogPost(editingDraftId, title, content, excerpt, mainImage, asDraft);
+        saved = await updateBlogPost(editingDraftId, title, content, excerpt, mainImage, asDraft, isEditingPublished);
       } else {
         saved = await createBlogPost(title, content, excerpt, mainImage, user.id, asDraft);
       }
@@ -215,11 +278,18 @@ export function CreatePostForm() {
 
       // Only run language detection on the first save (new row). Subsequent
       // edits keep the original language detection.
-      if (!editingDraftId) {
+      // New rows, and published posts whose translations were just reset,
+      // need their original-language columns filled again.
+      if (!editingDraftId || isEditingPublished) {
         await blogTranslationService.detectAndSaveOriginalLanguage(title, content, excerpt, saved.id);
       }
 
-      if (asDraft) {
+      if (isEditingPublished) {
+        toast({
+          title: tWithFallback('notifications.changesSaved', 'Changes saved'),
+          description: tWithFallback('notifications.postUpdated', 'Your blog post has been updated.'),
+        });
+      } else if (asDraft) {
         toast({
           title: tWithFallback('notifications.draftSaved', 'Draft saved'),
           description: tWithFallback('notifications.draftSavedDescription', 'Your draft has been saved. You can publish it from your drafts.'),
@@ -242,17 +312,18 @@ export function CreatePostForm() {
     } finally {
       setIsSubmitting(false);
     }
-  }, [canSubmit, user, isLimitedRank, editingDraftId, content, title, toast, tWithFallback]);
+  }, [canSubmit, user, isLimitedRank, editingDraftId, isEditingPublished, content, title, coverUrl, toast, tWithFallback]);
 
   const handlePublishFromFooter = async (e: React.FormEvent) => {
     e.preventDefault();
     const ok = await performSave(false);
-    if (ok) navigate('/blog');
+    if (ok) navigate(exitPath);
   };
 
   const resetForm = () => {
     setTitle('');
     setContent('');
+    setCoverUrl(null);
     setEditingDraftId(null);
     setDraftBaseline(null);
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -260,7 +331,7 @@ export function CreatePostForm() {
 
   const handleClose = () => {
     if (!hasUnsavedWork) {
-      navigate('/blog');
+      navigate(exitPath);
       return;
     }
     setPendingExitAction('navigate');
@@ -281,19 +352,20 @@ export function CreatePostForm() {
     setShowExitDialog(false);
     resetForm();
     if (pendingExitAction === 'navigate') {
-      setTimeout(() => navigate('/blog'), 0);
+      setTimeout(() => navigate(exitPath), 0);
     } else {
       loadDrafts();
     }
   };
 
   const handleDialogSaveDraft = async () => {
-    const saved = await performSave(true);
+    // A published post must stay published: "save" here means save changes.
+    const saved = await performSave(!isEditingPublished);
     if (saved) {
       setShowExitDialog(false);
       resetForm();
       if (pendingExitAction === 'navigate') {
-        setTimeout(() => navigate('/blog'), 0);
+        setTimeout(() => navigate(exitPath), 0);
       } else {
         loadDrafts();
       }
@@ -327,9 +399,9 @@ export function CreatePostForm() {
           ) : (
             <ArrowLeft className="ml-2 h-4 w-4" />
           )}
-          {t('post.backToBlog')}
+          {isEditMode ? tWithFallback('post.backToPost', 'Back to post') : t('post.backToBlog')}
         </Button>
-        {editingDraftId && (
+        {editingDraftId && !isEditMode && (
           <Button
             type="button"
             variant="outline"
@@ -346,7 +418,34 @@ export function CreatePostForm() {
       {/* Drafts shortcut: only visible when you haven't yet picked one to
           continue. Once you're editing a draft the screen collapses back to
           the plain post-editing layout. */}
-      {myDrafts.length > 0 && !editingDraftId && (
+      {isEditMode && (
+        <h1 className="mb-4 text-2xl font-serif">
+          <span>{tWithFallback('forms.editPostTitle', 'Edit post')}</span>
+        </h1>
+      )}
+
+      {/* Skeleton in the shape of the form, so the page doesn't jump when
+          the post arrives. */}
+      {isEditMode && isLoadingPost && (
+        <Card aria-busy="true">
+          <CardContent className="p-6 space-y-6">
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-16" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-72 w-full" />
+            </div>
+            <div className="space-y-2">
+              <Skeleton className="h-4 w-24" />
+              <Skeleton className="aspect-video w-full sm:w-64" />
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {!isEditMode && myDrafts.length > 0 && !editingDraftId && (
         <Card className="mb-6">
           <CardContent className="p-4 space-y-3">
             <div className="flex items-center gap-2 text-sm font-medium">
@@ -411,13 +510,13 @@ export function CreatePostForm() {
           without this, users sometimes assume "Continue" is the only way to
           edit and don't realise the form below is for starting a brand-new
           post. */}
-      {myDrafts.length > 0 && !editingDraftId && (
+      {!isEditMode && myDrafts.length > 0 && !editingDraftId && (
         <h3 className="mb-3 text-sm font-medium text-muted-foreground">
           <span>{tWithFallback('drafts.orStartNew', 'Or start a new post')}</span>
         </h3>
       )}
 
-      <form onSubmit={handlePublishFromFooter}>
+      <form onSubmit={handlePublishFromFooter} className={isEditMode && isLoadingPost ? 'hidden' : undefined}>
         <Card>
           <CardContent className="p-6 space-y-6">
             {isLimitedRank && hasReachedLimit && (
@@ -460,6 +559,48 @@ export function CreatePostForm() {
                 onImageUpload={uploadBlogImage}
               />
             </div>
+
+            {/* Cover: what the blog card shows. Defaults to the first image;
+                the author can pick another one and frame it. */}
+            {contentImages.length > 0 && (
+              <div className="space-y-2">
+                <Label className={`block w-full ${direction === 'rtl' ? 'text-right' : 'text-left'}`}>
+                  {tWithFallback('cover.label', 'Cover image')}
+                </Label>
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                  {coverPreviewSrc && (
+                    <CoverImage src={coverPreviewSrc} className="aspect-video w-full rounded-md border sm:w-64" />
+                  )}
+                  <div className="flex flex-col items-start gap-1">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setShowCoverDialog(true)}
+                      disabled={hasReachedLimit}
+                    >
+                      <ImageIcon className="me-2 h-4 w-4" />
+                      {tWithFallback('cover.change', 'Change cover')}
+                    </Button>
+                    {coverUrl ? (
+                      <Button
+                        type="button"
+                        variant="link"
+                        size="sm"
+                        className="h-auto px-0 text-muted-foreground"
+                        onClick={() => setCoverUrl(null)}
+                      >
+                        {tWithFallback('cover.reset', 'Reset to default (first image, uncropped)')}
+                      </Button>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        {tWithFallback('cover.autoHint', 'By default, the first image of the post.')}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
           </CardContent>
 
           <CardFooter className="px-6 py-4 border-t flex justify-between">
@@ -478,15 +619,29 @@ export function CreatePostForm() {
               {isSubmitting ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {tWithFallback('status.publishing', 'Publishing...')}
+                  {isEditingPublished
+                    ? tWithFallback('status.saving', 'Saving...')
+                    : tWithFallback('status.publishing', 'Publishing...')}
                 </>
               ) : (
-                tWithFallback('forms.publishPost', 'Post')
+                isEditingPublished
+                  ? tWithFallback('forms.saveChanges', 'Save changes')
+                  : tWithFallback('forms.publishPost', 'Post')
               )}
             </Button>
           </CardFooter>
         </Card>
       </form>
+
+      <BlogCoverDialog
+        open={showCoverDialog}
+        onOpenChange={setShowCoverDialog}
+        images={contentImages}
+        onSave={(url, preview) => {
+          setLocalCoverPreview({ url, preview });
+          setCoverUrl(url);
+        }}
+      />
 
       <AlertDialog open={showExitDialog} onOpenChange={setShowExitDialog}>
         <AlertDialogContent>
@@ -525,6 +680,8 @@ export function CreatePostForm() {
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   {tWithFallback('status.savingDraft', 'Saving draft...')}
                 </>
+              ) : isEditingPublished ? (
+                tWithFallback('forms.saveChanges', 'Save changes')
               ) : (
                 tWithFallback('forms.saveDraft', 'Save draft')
               )}

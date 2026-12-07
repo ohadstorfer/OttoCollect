@@ -1,5 +1,5 @@
 import React from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { CreatePostForm } from "@/components/blog/CreatePostForm";
 import { useAuth } from "@/context/AuthContext";
@@ -9,6 +9,8 @@ export default function CreateBlogPost() {
   const { t } = useTranslation(['blog']);
   const navigate = useNavigate();
   const { user } = useAuth();
+  // Same page serves /create-blog-post and /edit-blog-post/:id.
+  const { id: editPostId } = useParams();
   // Redirect if user is not logged in
   if (!user) {
     return (
@@ -71,7 +73,8 @@ export default function CreateBlogPost() {
 
   return (
     <div className="container py-8">
-      <CreatePostForm />
+      {/* key: switching posts remounts the form with fresh state */}
+      <CreatePostForm key={editPostId ?? 'new'} editPostId={editPostId} />
     </div>
   );
 }

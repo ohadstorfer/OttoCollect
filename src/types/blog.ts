@@ -16,6 +16,7 @@ export interface BlogPost {
   author_id: string;
   authorId?: string;
   original_language?: string;
+  is_draft?: boolean;
   author?: {
     id: string;
     username: string;

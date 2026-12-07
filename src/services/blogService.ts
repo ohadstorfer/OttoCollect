@@ -177,6 +177,7 @@ export const fetchBlogPostById = async (id: string): Promise<BlogPost | null> =>
       author_id: post.author_id,
       authorId: post.author_id,
       original_language: post.original_language,
+      is_draft: post.is_draft,
       created_at: post.created_at,
       updated_at: post.updated_at,
       createdAt: post.created_at,
@@ -458,6 +459,7 @@ export const updateBlogPost = async (
   excerpt: string,
   main_image_url: string,
   isDraft?: boolean,
+  resetTranslations: boolean = false,
 ): Promise<BlogPost | null> => {
   try {
     console.log("Updating blog post:", id, { isDraft });
@@ -478,6 +480,15 @@ export const updateBlogPost = async (
     };
     if (typeof isDraft === 'boolean') {
       updatePayload.is_draft = isDraft;
+    }
+    // Cached translations describe the old text: drop them so readers get a
+    // fresh translation of the edited post (re-created on demand).
+    if (resetTranslations) {
+      for (const field of ['title', 'content', 'excerpt']) {
+        for (const lang of ['ar', 'tr', 'en']) {
+          updatePayload[`${field}_${lang}`] = null;
+        }
+      }
     }
 
     const { data, error } = await supabase

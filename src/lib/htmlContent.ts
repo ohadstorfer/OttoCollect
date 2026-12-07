@@ -88,6 +88,18 @@ export function getFirstImageSrc(content: string | null | undefined): string | n
   return match ? match[1] : null;
 }
 
+/** Every <img> src in the content, in document order, without duplicates. */
+export function getAllImageSrcs(content: string | null | undefined): string[] {
+  if (!content) return [];
+  const srcs: string[] = [];
+  const re = /<img\b[^>]*\bsrc\s*=\s*["']([^"']+)["']/gi;
+  let match: RegExpExecArray | null;
+  while ((match = re.exec(content)) !== null) {
+    if (!srcs.includes(match[1])) srcs.push(match[1]);
+  }
+  return srcs;
+}
+
 /** Plain-text excerpt of at most `max` characters (default 150), with ellipsis. */
 export function buildExcerpt(content: string | null | undefined, max = 150): string {
   const text = htmlToPlainText(content);

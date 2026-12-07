@@ -74,7 +74,9 @@
     "error": "An error occurred. Please try again.",
     "failedToAddComment": "Failed to add comment. Please try again.",
     "failedToCreatePost": "Failed to create blog post. Please try again.",
-    "unexpectedError": "An unexpected error occurred. Please try again."
+    "unexpectedError": "An unexpected error occurred. Please try again.",
+    "cannotEditPost": "You cannot edit this post.",
+    "changesSaved": "Changes saved"
   },
   "forms": {
     "createNewPost": "Create New Blog Post",
@@ -87,7 +89,9 @@
     "excerptPlaceholder": "Write a brief excerpt...",
     "commentPlaceholder": "Write your comment...",
     "replyPlaceholder": "Reply to {{username}}...",
-    "publishPost": "Publish Blog Post"
+    "publishPost": "Publish Blog Post",
+    "editPostTitle": "Edit post",
+    "saveChanges": "Save changes"
   },
   "post": {
     "backToBlog": "Back to Blog",
@@ -104,7 +108,8 @@
     "notFound": "Post not found",
     "notFoundDescription": "The post you're looking for doesn't exist or has been removed.",
     "blockedFromCommenting": "You have been blocked from commenting on blog posts",
-    "loginToComment": "Please log in to add a comment."
+    "loginToComment": "Please log in to add a comment.",
+    "backToPost": "Back to post"
   },
   "comments": {
     "showReplies": "Show {{count}} {{count, plural, one {reply} other {replies}}}",
@@ -152,5 +157,23 @@
     "translated_successfully": "Translated successfully",
     "translation_failed": "Translation failed",
     "show_original": "Show original"
+  },
+  "cover": {
+    "label": "Cover image",
+    "change": "Change cover",
+    "autoHint": "By default, the first image of the post.",
+    "pickTitle": "Choose a cover image",
+    "pickHint": "This image appears on the blog card. You can frame it in the next step.",
+    "frameTitle": "Choose what shows on the card",
+    "frameHint": "Drag the frame to the part of the image you want to show.",
+    "otherImage": "Choose another image",
+    "save": "Use as cover",
+    "saveFailed": "Could not save the cover. Please try again.",
+    "loadFailed": "This image could not be loaded for editing.",
+    "loadingImage": "Loading image…",
+    "retry": "Try again",
+    "saving": "Saving cover…",
+    "savingShort": "Saving…",
+    "reset": "Reset to default (first image, uncropped)"
   }
-} 
+}

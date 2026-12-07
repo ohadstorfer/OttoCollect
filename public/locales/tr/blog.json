@@ -74,7 +74,9 @@
     "error": "Bir hata oluştu. Lütfen tekrar deneyin.",
     "failedToAddComment": "Yorum eklenemedi. Lütfen tekrar deneyin.",
     "failedToCreatePost": "Blog yazısı oluşturulamadı. Lütfen tekrar deneyin.",
-    "unexpectedError": "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin."
+    "unexpectedError": "Beklenmeyen bir hata oluştu. Lütfen tekrar deneyin.",
+    "cannotEditPost": "Bu yazıyı düzenleyemezsiniz.",
+    "changesSaved": "Değişiklikler kaydedildi"
   },
   "forms": {
     "createNewPost": "Yeni Blog Yazısı Oluştur",
@@ -87,7 +89,9 @@
     "excerptPlaceholder": "Kısa bir özet yazın...",
     "commentPlaceholder": "Yorumunuzu yazın...",
     "replyPlaceholder": "{{username}} kullanıcısına yanıt verin...",
-    "publishPost": "Blog Yazısını Yayınla"
+    "publishPost": "Blog Yazısını Yayınla",
+    "editPostTitle": "Yazıyı düzenle",
+    "saveChanges": "Değişiklikleri kaydet"
   },
   "post": {
     "backToBlog": "Blog'a Dön",
@@ -104,7 +108,8 @@
     "notFound": "Yazı bulunamadı",
     "notFoundDescription": "Aradığınız yazı mevcut değil veya kaldırılmış.",
     "blockedFromCommenting": "Blog yazılarına yorum yapmaktan engellendiniz",
-    "loginToComment": "Yorum eklemek için lütfen giriş yapın."
+    "loginToComment": "Yorum eklemek için lütfen giriş yapın.",
+    "backToPost": "Yazıya dön"
   },
   "comments": {
     "showReplies": "{{count}} {{count, plural, one {yanıtı} other {yanıtı}}} göster",
@@ -150,5 +155,23 @@
     "translated_successfully": "Başarıyla çevrildi",
     "translation_failed": "Çeviri başarısız",
     "show_original": "Orijinali göster"
+  },
+  "cover": {
+    "label": "Kapak görseli",
+    "change": "Kapağı değiştir",
+    "autoHint": "Varsayılan olarak yazının ilk görseli.",
+    "pickTitle": "Kapak görseli seçin",
+    "pickHint": "Bu görsel blog kartında görünür. Bir sonraki adımda kadrajını ayarlayabilirsiniz.",
+    "frameTitle": "Kartta neyin görüneceğini seçin",
+    "frameHint": "Çerçeveyi görselin göstermek istediğiniz kısmına sürükleyin.",
+    "otherImage": "Başka bir görsel seç",
+    "save": "Kapak olarak kullan",
+    "saveFailed": "Kapak kaydedilemedi. Lütfen tekrar deneyin.",
+    "loadFailed": "Bu görsel düzenleme için yüklenemedi.",
+    "loadingImage": "Görsel yükleniyor…",
+    "retry": "Tekrar dene",
+    "saving": "Kapak kaydediliyor…",
+    "savingShort": "Kaydediliyor…",
+    "reset": "Varsayılana dön (ilk görsel, kırpılmamış)"
   }
-} 
+}

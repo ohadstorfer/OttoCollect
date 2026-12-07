@@ -434,6 +434,17 @@ const BlogPostPage = () => {
           </Button> 
 
           {canDeletePost && (
+           <div className="flex items-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => navigate(`/edit-blog-post/${post.id}`)}
+              className="flex-shrink-0"
+              aria-label={tWithFallback('post.editPost', 'Edit post')}
+              title={tWithFallback('post.editPost', 'Edit post')}
+            >
+              <Edit2 className="h-4 w-4" />
+            </Button>
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button
@@ -462,6 +473,7 @@ const BlogPostPage = () => {
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
+           </div>
           )}
         </div>
 
